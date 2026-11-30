@@ -7,7 +7,6 @@ import { Eye, EyeOff } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { registerSchema } from '../../lib/validations/auth'
-import { createClient } from '../../lib/supabase/client'
 
 const TIMEZONES = [
   '(GMT+12:00) Auckland, Wellington',
@@ -22,7 +21,6 @@ const TIMEZONES = [
 
 export default function RegisterPage() {
   const router = useRouter()
-  const supabase = createClient()
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirm, setShowConfirm] = useState(false)
 
@@ -45,39 +43,33 @@ export default function RegisterPage() {
   })
 
   async function onSubmit(data) {
-    const { data: authData, error: signUpError } = await supabase.auth.signUp({
-      email: data.email,
-      password: data.password,
-      options: {
-        data: {
-          role: 'customer',
-          first_name: data.first_name,
-        },
-      },
+    const res = await fetch('/api/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify(data),
     })
+    const json = await res.json().catch(() => ({}))
 
-    if (signUpError) {
-      if (signUpError.message.toLowerCase().includes('already registered')) {
+    if (!res.ok) {
+      const msg = json.error || 'Registration failed'
+      if (msg.toLowerCase().includes('already exists')) {
         setError('email', { message: 'This email is already registered' })
       } else {
-        setError('root', { message: signUpError.message })
+        setError('root', { message: msg })
       }
       setFocus('email')
       return
     }
 
-    if (authData?.user) {
-      await supabase
-        .from('profiles')
-        .update({
-          phone: data.phone,
-          timezone: data.timezone,
-        })
-        .eq('id', authData.user.id)
+    if (json.needsVerification) {
+      router.push(
+        `/verify-email?email=${encodeURIComponent(data.email.trim().toLowerCase())}`,
+      )
+      return
     }
 
-    router.push('/dashboard')
-    router.refresh()
+    router.push('/login')
   }
 
   return (
@@ -253,6 +245,13 @@ export default function RegisterPage() {
               className="text-blue-600 hover:underline font-medium"
             >
               Sign in
+            </Link>
+            {' · '}
+            <Link
+              href="/forgot-password"
+              className="text-blue-600 hover:underline font-medium"
+            >
+              Forgot password?
             </Link>
           </p>
           <p>

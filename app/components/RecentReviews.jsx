@@ -1,5 +1,4 @@
-import { createClient } from '@/lib/supabase/server'
-
+import { createClient } from '@/lib/db'
 export default async function RecentReviews() {
   const supabase = await createClient()
 

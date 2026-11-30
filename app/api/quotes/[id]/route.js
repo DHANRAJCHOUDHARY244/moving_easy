@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
-import { supabaseAdmin } from '@/lib/supabase/admin'
+import { createClient } from '@/lib/db'
+import { getAuthUser } from '@/lib/auth'
+import { supabaseAdmin } from '@/lib/db'
 import {
   PAYMENT_METHODS,
   PAYMENT_TIMEFRAMES,
@@ -36,10 +37,8 @@ async function lowestCompetitorPrice(jobId, quoteId) {
 // Body: { action, ...fields }
 export async function PATCH(req, { params }) {
   const { id } = await params
+  const user = await getAuthUser()
   const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
   if (!user) return bad('Unauthenticated', 401)
 
   const body = await req.json().catch(() => ({}))

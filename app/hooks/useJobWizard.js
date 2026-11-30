@@ -1,4 +1,8 @@
-import { useState } from 'react'
+'use client'
+
+import { useEffect, useState } from 'react'
+
+const STORAGE_KEY = 'me_get_prices_wizard'
 
 const initial = {
   step: 1,
@@ -33,8 +37,43 @@ const initial = {
   description: '',
 }
 
+function readStored() {
+  if (typeof window === 'undefined') return null
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw)
+    if (!parsed || typeof parsed !== 'object') return null
+    // Don't restore File/photo blobs — keep empty photos array
+    return { ...initial, ...parsed, photos: [] }
+  } catch {
+    return null
+  }
+}
+
+function writeStored(state) {
+  try {
+    const { photos: _photos, ...rest } = state
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(rest))
+  } catch {
+    /* private mode / quota */
+  }
+}
+
 export function useJobWizard() {
   const [state, setState] = useState(initial)
+  const [hydrated, setHydrated] = useState(false)
+
+  useEffect(() => {
+    const saved = readStored()
+    if (saved) setState(saved)
+    setHydrated(true)
+  }, [])
+
+  useEffect(() => {
+    if (!hydrated) return
+    writeStored(state)
+  }, [state, hydrated])
 
   const update = (fields) => {
     setState((prev) => ({
@@ -59,6 +98,11 @@ export function useJobWizard() {
 
   const reset = () => {
     setState(initial)
+    try {
+      localStorage.removeItem(STORAGE_KEY)
+    } catch {
+      /* ignore */
+    }
   }
 
   return {

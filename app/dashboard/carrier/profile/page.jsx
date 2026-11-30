@@ -1,12 +1,11 @@
-import { createClient } from '@/lib/supabase/server'
+import { createClient } from '@/lib/db'
+import { getAuthUser } from '@/lib/auth'
 import { redirect } from 'next/navigation'
 import CarrierProfileForm from './CarrierProfileForm'
 
 export default async function CarrierProfilePage() {
+  const user = await getAuthUser()
   const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
   if (!user) redirect('/login')
 
   const { data: carrier } = await supabase

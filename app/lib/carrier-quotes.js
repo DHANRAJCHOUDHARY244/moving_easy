@@ -1,4 +1,4 @@
-import { supabaseAdmin } from '@/lib/supabase/admin'
+import { supabaseAdmin } from '@/lib/db'
 import { isQuoteExpired } from '@/lib/quotes'
 
 // Everything the carrier needs to see how their bid stacks up on a set of

@@ -2,6 +2,8 @@ import { Inter } from "next/font/google";
 import { Toaster } from "sonner";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
+import SilentRefresh from "@/components/SilentRefresh";
+import NotificationsShell from "@/components/notifications/NotificationsShell";
 import Providers from "./providers";
 import "./globals.css";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE, SITE_URL } from "@/lib/site";
@@ -15,6 +17,7 @@ const inter = Inter({
 export const viewport = {
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#ffffff" },
     { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
@@ -68,10 +71,15 @@ export default function RootLayout({ children }) {
     >
       <body className="flex min-h-full flex-col bg-background text-foreground" suppressHydrationWarning>
         <Providers>
+          <SilentRefresh />
           <Toaster position="top-right" richColors closeButton />
-          <Navbar />
-          <main className="flex-1 pt-20">{children}</main>
-          <Footer />
+          <NotificationsShell>
+            <Navbar />
+            <main className="flex-1 pt-20 sm:pt-24 lg:pt-28 pb-[calc(4.75rem+env(safe-area-inset-bottom))] md:pb-0">
+              {children}
+            </main>
+            <Footer />
+          </NotificationsShell>
         </Providers>
       </body>
     </html>

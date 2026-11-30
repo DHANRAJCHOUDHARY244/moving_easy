@@ -1,4 +1,4 @@
-import { createClient } from '@/lib/supabase/server'
+import { createClient } from '@/lib/db'
 import RatingBreakdownAnimated from './RatingBreakdownAnimated'
 
 export default async function RatingBreakdown() {

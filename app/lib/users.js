@@ -1,15 +1,18 @@
-import { supabaseAdmin } from '@/lib/supabase/admin'
+import { getDb } from '@/lib/db'
 
-// Email + first name for a user. Emails live in auth.users, not in profiles.
+/** Email + first name for a user (from profiles — no auth.users). */
 export async function getUserContact(userId) {
   try {
-    const {
-      data: { user },
-    } = await supabaseAdmin.auth.admin.getUserById(userId)
-    if (!user?.email) return null
+    const db = getDb()
+    const { data: profile } = await db
+      .from('profiles')
+      .select('email, first_name')
+      .eq('id', userId)
+      .maybeSingle()
+    if (!profile?.email) return null
     return {
-      email: user.email,
-      firstName: user.user_metadata?.first_name || user.email.split('@')[0],
+      email: profile.email,
+      firstName: profile.first_name || profile.email.split('@')[0],
     }
   } catch (err) {
     console.error('[getUserContact] lookup failed:', err.message)

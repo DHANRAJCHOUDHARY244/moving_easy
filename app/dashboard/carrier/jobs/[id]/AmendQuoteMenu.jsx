@@ -71,12 +71,12 @@ export default function AmendQuoteMenu({ quote, defaults, lowestOther }) {
       </button>
 
       {menuOpen && (
-        <div className="absolute right-0 z-20 mt-1.5 w-60 overflow-hidden rounded-xl border border-gray-200 bg-white py-1 shadow-lg">
+        <div className="absolute right-0 z-50 mb-2 mt-1.5 w-[min(15rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-gray-200 bg-white py-1 shadow-lg bottom-full md:bottom-auto md:mb-0">
           {ITEMS.map(({ key, label, icon: Icon }) => (
             <button
               key={key}
               onClick={() => open(key)}
-              className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"
+              className="flex w-full min-h-11 items-center gap-2.5 px-3 py-2.5 text-left text-sm text-gray-700 hover:bg-gray-50"
             >
               <Icon size={15} className="text-gray-400" />
               {label}
@@ -85,7 +85,7 @@ export default function AmendQuoteMenu({ quote, defaults, lowestOther }) {
           <div className="my-1 border-t border-gray-100" />
           <button
             onClick={() => open('withdraw')}
-            className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50"
+            className="flex w-full min-h-11 items-center gap-2.5 px-3 py-2.5 text-left text-sm text-red-600 hover:bg-red-50"
           >
             <XCircle size={15} />
             Withdraw quote

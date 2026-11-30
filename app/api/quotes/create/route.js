@@ -1,24 +1,24 @@
-import { createClient } from '@/lib/supabase/server'
+import { createClient } from '@/lib/db'
+import { getAuthUser } from '@/lib/auth'
 import { NextResponse } from 'next/server'
 import { trySendEmail } from '@/lib/email'
-import { supabaseAdmin } from '@/lib/supabase/admin'
+import { supabaseAdmin } from '@/lib/db'
 import { newQuoteForCustomer } from '@/lib/email-templates'
 import { getUserContact } from '@/lib/users'
-import { notify } from '@/lib/notifications'
+import { notify, notifyStaffAdmins } from '@/lib/notifications'
 import { loadChecklist } from '@/lib/carrier-profile'
-import { MAX_QUOTE_MESSAGE, parsePrice } from '@/lib/quotes'
+import {
+  MAX_QUOTE_MESSAGE,
+  parsePrice,
+  walletCoverageError,
+} from '@/lib/quotes'
+import { getCompanySettings } from '@/lib/company-settings'
 import { serverError } from '@/lib/api-errors'
-
-const UUID_RE = /^[0-9a-f-]{36}$/i
+import { isValidId } from '@/lib/plugins/serialize'
 
 export async function POST(req) {
-  // Create Supabase SSR client
+  const user = await getAuthUser()
   const supabase = await createClient()
-
-  // Get logged in user
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
 
   if (!user) {
     return NextResponse.json({ error: 'Unauthenticated' }, { status: 401 })
@@ -30,7 +30,7 @@ export async function POST(req) {
   const price = parsePrice(body.price)
   const message = String(body.message ?? '').trim().slice(0, MAX_QUOTE_MESSAGE) || null
 
-  if (!UUID_RE.test(jobId ?? '')) {
+  if (!isValidId(jobId)) {
     return NextResponse.json({ error: 'Invalid job' }, { status: 400 })
   }
   if (price == null) {
@@ -73,17 +73,16 @@ export async function POST(req) {
     )
   }
 
-  // Minimum $1 wallet balance required to submit any quote
-  const currentBalance = carrier.wallet_balance || 0
-  if (currentBalance < 1) {
-    return NextResponse.json(
-      {
-        error: `A minimum wallet balance of $1.00 is required to submit quotes. Please top up your wallet.`,
-        insufficientBalance: true,
-        shortfall: (1 - currentBalance).toFixed(2),
-      },
-      { status: 402 },
-    )
+  // Wallet must cover min balance + this quote's platform fee (Rule A)
+  const company = await getCompanySettings()
+  const coverage = walletCoverageError(
+    carrier.wallet_balance,
+    price,
+    company.platform_fee_rate,
+    company.min_wallet_to_quote,
+  )
+  if (coverage) {
+    return NextResponse.json(coverage, { status: 402 })
   }
 
   // Job must still be open for quoting
@@ -190,13 +189,23 @@ export async function POST(req) {
       .single(),
     getUserContact(job.customer_id),
   ])
-  await notify(job.customer_id, {
-    type: 'new_quote',
-    title: `New quote: $${Number(price).toLocaleString('en-NZ')}`,
-    content: `${carrier.public_name || 'A carrier'} quoted on your ${String(jobDetails?.type ?? 'move').replace(/_/g, ' ')}`,
-    link: `/dashboard/jobs/${jobId}`,
-    jobId,
-  })
+  const jobLabel = String(jobDetails?.type ?? 'move').replace(/_/g, ' ')
+  await Promise.all([
+    notify(job.customer_id, {
+      type: 'new_quote',
+      title: `New quote: $${Number(price).toLocaleString('en-NZ')}`,
+      content: `${carrier.public_name || 'A carrier'} quoted on your ${jobLabel}`,
+      link: `/dashboard/jobs/${jobId}`,
+      jobId,
+    }),
+    notifyStaffAdmins({
+      type: 'new_quote',
+      title: `New quote: $${Number(price).toLocaleString('en-NZ')}`,
+      content: `${carrier.public_name || 'A carrier'} quoted on ${jobLabel}`,
+      link: `/admin/jobs/${jobId}`,
+      jobId,
+    }),
+  ])
 
   if (customer && jobDetails) {
     await trySendEmail(

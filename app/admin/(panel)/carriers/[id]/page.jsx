@@ -1,4 +1,4 @@
-import { createServiceClient } from '@/lib/supabase/service-role'
+import { createServiceClient } from '@/lib/db'
 import Link from 'next/link'
 import { ChevronLeft } from 'lucide-react'
 import ReviewButton from './ReviewButton'
@@ -6,6 +6,8 @@ import ApprovalButtons from '../ApprovalButtons'
 import { privateFileUrl } from '@/lib/upload-rules'
 import { loadChecklist } from '@/lib/carrier-profile'
 import RemindButton from './RemindButton'
+import { getCarrierReviewMeta } from '@/lib/account-flags'
+import PaginatedItems from '@/components/PaginatedItems'
 
 export default async function CarrierDetailPage({ params }) {
   const { id } = await params
@@ -32,44 +34,47 @@ export default async function CarrierDetailPage({ params }) {
     )
   }
 
-  // Fetch auth user email via Admin API (service_role key)
-  let authEmail = null
-  let authPhone = null
-  try {
-    const { data: authUser } = await supabase.auth.admin.getUserById(id)
-    if (authUser?.user) {
-      authEmail = authUser.user.email
-      authPhone = authUser.user.phone
-    }
-  } catch (_) {
-    // auth.admin may not be available in some SDK versions
-  }
-
-  // Fetch profile data that might have phone
   const { data: profile } = await supabase
     .from('profiles')
-    .select('phone, first_name, last_name')
+    .select('email, phone, first_name, last_name, role, created_at')
     .eq('id', id)
     .maybeSingle()
 
-  const { data: documents } = await supabase
-    .from('carrier_documents')
-    .select('*')
-    .eq('carrier_id', id)
-    .order('created_at', { ascending: false })
+  const authEmail = profile?.email || null
+  const authPhone = profile?.phone || null
 
-  const { data: insurance } = await supabase
-    .from('carrier_insurance')
-    .select('*')
-    .eq('carrier_id', id)
-    .order('created_at', { ascending: false })
+  const [{ data: documents }, { data: insurance }, { data: telephones }] =
+    await Promise.all([
+      supabase
+        .from('carrier_documents')
+        .select('*')
+        .eq('carrier_id', id)
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('carrier_insurance')
+        .select('*')
+        .eq('carrier_id', id)
+        .order('created_at', { ascending: false }),
+      supabase.from('carrier_telephones').select('*').eq('carrier_id', id),
+    ])
 
   const email = authEmail || '—'
-  const phone = carrier.phone || authPhone || profile?.phone || '—'
+  const phone =
+    carrier.phone ||
+    authPhone ||
+    profile?.phone ||
+    telephones?.[0]?.number ||
+    telephones?.[0]?.phone ||
+    '—'
 
   // Parse photos array from carrier_profiles
   const photos = Array.isArray(carrier.photos) ? carrier.photos : []
   const checklist = await loadChecklist(carrier.id)
+  const reviewMeta = await getCarrierReviewMeta(carrier.id)
+  const categories = Array.isArray(carrier.service_categories)
+    ? carrier.service_categories
+    : []
+  const cities = Array.isArray(carrier.service_cities) ? carrier.service_cities : []
 
   return (
     <div>
@@ -81,13 +86,54 @@ export default async function CarrierDetailPage({ params }) {
         Back to carriers
       </Link>
 
+      {carrier.application_status === 'rejected' && reviewMeta.rejection_reason && (
+        <div className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+          <strong>Rejection reason:</strong> {reviewMeta.rejection_reason}
+        </div>
+      )}
+
+      {/* Primary approve / reject bar for pending applications */}
+      {carrier.application_status === 'pending' && (
+        <div className="mb-6 rounded-xl border border-amber-300 bg-amber-50 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <p className="font-semibold text-amber-900 text-sm">Pending application</p>
+            <p className="text-xs text-amber-800 mt-0.5">
+              Approval is blocked until the carrier checklist is 100% complete
+              (documents, photos, phone, insurance, description).
+            </p>
+            {!checklist.complete && (
+              <p className="text-xs text-red-700 mt-2 font-medium">
+                Incomplete: {checklist.missing.map((i) => i.label).join(' · ')}
+              </p>
+            )}
+          </div>
+          <ApprovalButtons
+            carrierId={carrier.id}
+            currentStatus={carrier.application_status}
+          />
+        </div>
+      )}
+
       {/* Profile section */}
       <div className="bg-white rounded-xl border border-gray-200 p-6 mb-6">
-        <div className="flex items-start justify-between mb-4">
-          <h1 className="text-xl font-bold text-gray-900">
-            {carrier.public_name}
-          </h1>
-          <div className="flex items-center gap-3">
+        <div className="flex items-start justify-between mb-4 gap-3 flex-wrap">
+          <div>
+            <h1 className="text-xl font-bold text-gray-900">
+              {carrier.public_name}
+            </h1>
+            {(profile?.first_name || profile?.last_name) && (
+              <p className="text-sm text-gray-500 mt-0.5">
+                {[profile.first_name, profile.last_name].filter(Boolean).join(' ')}
+              </p>
+            )}
+          </div>
+          <div className="flex items-center gap-3 flex-wrap">
+            <Link
+              href={`/admin/members/${id}`}
+              className="text-xs font-semibold text-blue-600 hover:underline"
+            >
+              Member profile / change role
+            </Link>
             <span
               className={`inline-block text-xs font-semibold px-2.5 py-1.5 rounded-full ${
                 carrier.application_status === 'active'
@@ -99,10 +145,12 @@ export default async function CarrierDetailPage({ params }) {
             >
               {carrier.application_status}
             </span>
-            <ApprovalButtons
-              carrierId={carrier.id}
-              currentStatus={carrier.application_status}
-            />
+            {carrier.application_status !== 'pending' && (
+              <ApprovalButtons
+                carrierId={carrier.id}
+                currentStatus={carrier.application_status}
+              />
+            )}
           </div>
         </div>
 
@@ -122,6 +170,12 @@ export default async function CarrierDetailPage({ params }) {
             </p>
           </div>
           <div>
+            <p className="text-gray-400 mb-0.5">NZBN / GST</p>
+            <p className="text-gray-800">
+              {[carrier.nzbn, carrier.gst_number].filter(Boolean).join(' · ') || '—'}
+            </p>
+          </div>
+          <div>
             <p className="text-gray-400 mb-0.5">Location</p>
             <p className="text-gray-800">
               {[carrier.city, carrier.region, carrier.postcode]
@@ -129,9 +183,55 @@ export default async function CarrierDetailPage({ params }) {
                 .join(', ') || '—'}
             </p>
           </div>
+          <div>
+            <p className="text-gray-400 mb-0.5">Wallet balance</p>
+            <p className="text-gray-800">
+              ${Number(carrier.wallet_balance ?? 0).toFixed(2)}
+            </p>
+          </div>
+          <div className="sm:col-span-2">
+            <p className="text-gray-400 mb-0.5">Service categories</p>
+            <p className="text-gray-800">
+              {categories.length ? categories.join(', ') : '—'}
+            </p>
+          </div>
+          <div className="sm:col-span-2">
+            <p className="text-gray-400 mb-0.5">Service cities</p>
+            <p className="text-gray-800">
+              {cities.length ? cities.join(', ') : '—'}
+            </p>
+          </div>
+          {(carrier.address_line1 || carrier.city) && (
+            <div className="sm:col-span-2">
+              <p className="text-gray-400 mb-0.5">Business address</p>
+              <p className="text-gray-800">
+                {[
+                  carrier.address_line1,
+                  carrier.address_line2,
+                  carrier.city,
+                  carrier.region,
+                  carrier.postcode,
+                  carrier.country,
+                ]
+                  .filter(Boolean)
+                  .join(', ') || '—'}
+              </p>
+            </div>
+          )}
+          {telephones?.length > 0 && (
+            <div className="sm:col-span-2">
+              <p className="text-gray-400 mb-0.5">Telephones</p>
+              <p className="text-gray-800">
+                {telephones
+                  .map((t) => t.number || t.phone || t.telephone)
+                  .filter(Boolean)
+                  .join(' · ') || '—'}
+              </p>
+            </div>
+          )}
           <div className="sm:col-span-2">
             <p className="text-gray-400 mb-0.5">Profile Description</p>
-            <p className="text-gray-800">
+            <p className="text-gray-800 whitespace-pre-wrap">
               {carrier.profile_description || '—'}
             </p>
           </div>
@@ -147,15 +247,30 @@ export default async function CarrierDetailPage({ params }) {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-bold text-gray-900">
             {checklist.complete
-              ? '✓ Profile complete — can quote once approved'
-              : `Profile incomplete (${checklist.doneCount}/${checklist.items.length}) — cannot quote yet`}
+              ? `✓ Profile complete (${checklist.percent}%) — can quote once approved`
+              : `Profile incomplete (${checklist.percent}%) — ${checklist.doneCount}/${checklist.total} steps`}
           </h2>
-          {!checklist.complete && <RemindButton carrierId={carrier.id} />}
+          <div className="flex items-center gap-2">
+            {!checklist.complete && <RemindButton carrierId={carrier.id} />}
+          </div>
+        </div>
+        <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/80">
+          <div
+            className={`h-full rounded-full ${checklist.complete ? 'bg-teal-600' : 'bg-amber-500'}`}
+            style={{ width: `${checklist.percent}%` }}
+          />
         </div>
         {!checklist.complete && (
-          <ul className="mt-2 list-disc pl-5 text-sm text-amber-900">
+          <ul className="mt-3 space-y-1.5 text-sm text-amber-950">
             {checklist.missing.map((m) => (
-              <li key={m.key}>{m.label}</li>
+              <li key={m.key} className="rounded-lg bg-white/70 px-3 py-2">
+                <span className="font-semibold">{m.label}</span>
+                {m.hint && (
+                  <span className="block text-xs text-amber-800/90 mt-0.5">
+                    {m.hint}
+                  </span>
+                )}
+              </li>
             ))}
           </ul>
         )}
@@ -195,8 +310,10 @@ export default async function CarrierDetailPage({ params }) {
         {!documents?.length ? (
           <p className="text-sm text-gray-400">No documents uploaded.</p>
         ) : (
+          <PaginatedItems items={documents} resetKey="docs">
+            {(pageDocs) => (
           <div className="space-y-3">
-            {documents.map((doc) => (
+            {pageDocs.map((doc) => (
               <div
                 key={doc.id}
                 className="flex items-center justify-between border border-gray-100 rounded-lg p-4"
@@ -243,6 +360,8 @@ export default async function CarrierDetailPage({ params }) {
               </div>
             ))}
           </div>
+            )}
+          </PaginatedItems>
         )}
       </div>
 
@@ -254,8 +373,10 @@ export default async function CarrierDetailPage({ params }) {
             No insurance policies uploaded.
           </p>
         ) : (
+          <PaginatedItems items={insurance} resetKey="insurance">
+            {(pageIns) => (
           <div className="space-y-3">
-            {insurance.map((ins) => (
+            {pageIns.map((ins) => (
               <div
                 key={ins.id}
                 className="flex items-center justify-between border border-gray-100 rounded-lg p-4"
@@ -309,6 +430,8 @@ export default async function CarrierDetailPage({ params }) {
               </div>
             ))}
           </div>
+            )}
+          </PaginatedItems>
         )}
       </div>
     </div>

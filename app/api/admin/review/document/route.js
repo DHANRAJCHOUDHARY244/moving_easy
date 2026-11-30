@@ -1,16 +1,11 @@
 import { NextResponse } from 'next/server'
-import { cookies } from 'next/headers'
-import { verifyAdminToken, COOKIE_NAME } from '@/lib/admin-auth'
-import { createServiceClient } from '@/lib/supabase/service-role'
+import { createServiceClient } from '@/lib/db'
 import { serverError } from '@/lib/api-errors'
+import { requireAdminApi } from '@/lib/require-admin'
 
 export async function POST(req) {
-  // Re-check admin session server-side
-  const cookieStore = await cookies()
-  const token = cookieStore.get(COOKIE_NAME)?.value
-  if (!token || !verifyAdminToken(token)) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  }
+  const gate = await requireAdminApi()
+  if (!gate.ok) return gate.response
 
   try {
     const { id, status } = await req.json()

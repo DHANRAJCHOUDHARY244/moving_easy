@@ -1,4 +1,5 @@
-import { createClient } from '@/lib/supabase/server'
+import { createClient } from '@/lib/db'
+import { getAuthUser } from '@/lib/auth'
 import { redirect } from 'next/navigation'
 import { loadJobCompetition } from '@/lib/carrier-quotes'
 import { isQuoteExpired, distanceKm } from '@/lib/quotes'
@@ -16,12 +17,9 @@ function bucketFor(quote) {
 }
 
 export default async function CarrierQuotesPage() {
+  const user = await getAuthUser()
+  if (!user) redirect('/login')
   const supabase = await createClient()
-  const {
-    data: { session },
-  } = await supabase.auth.getSession()
-  if (!session) redirect('/login')
-  const user = session.user
 
   const { data: quotes } = await supabase
     .from('quotes')

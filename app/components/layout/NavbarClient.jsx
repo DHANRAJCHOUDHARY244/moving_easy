@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
 import Image from 'next/image'
 import {
@@ -17,29 +16,11 @@ import {
   Settings,
   LayoutDashboard,
   Lock,
-  MessageSquare,
-  PackageCheck,
-  FileText,
-  CircleCheck,
-  CircleX,
-  Star,
   Bell,
 } from 'lucide-react'
-
-// Icon + colour per notification type
-const NOTIFICATION_STYLE = {
-  chat_message: { icon: MessageSquare, bg: 'bg-blue-100', fg: 'text-blue-700' },
-  new_quote: { icon: FileText, bg: 'bg-teal-100', fg: 'text-teal-700' },
-  quote_accepted: { icon: PackageCheck, bg: 'bg-green-100', fg: 'text-green-700' },
-  booking_completed: { icon: CircleCheck, bg: 'bg-teal-100', fg: 'text-teal-700' },
-  booking_cancelled: { icon: CircleX, bg: 'bg-red-100', fg: 'text-red-600' },
-  job_cancelled: { icon: CircleX, bg: 'bg-red-100', fg: 'text-red-600' },
-  new_review: { icon: Star, bg: 'bg-amber-100', fg: 'text-amber-700' },
-  new_job: { icon: Truck, bg: 'bg-teal-100', fg: 'text-teal-700' },
-}
-const DEFAULT_STYLE = { icon: Bell, bg: 'bg-zinc-100', fg: 'text-zinc-600' }
 import { cn } from '@/lib/utils'
-import { createClient } from '@/lib/supabase/client'
+import MobileBottomBar from '@/components/layout/MobileBottomBar'
+import { useNotifications } from '@/components/notifications/NotificationProvider'
 
 const MOBILE_VARIANTS = {
   closed: {
@@ -78,75 +59,107 @@ const RESOURCES_ITEMS = [
   },
 ]
 
-function getNavLinks(role) {
-  const isCarrier = role === 'carrier'
+function getNavLinks(role, isAdmin) {
+  if (isAdmin) {
+    return [
+      { label: 'Admin', href: '/admin' },
+      { label: 'Reviews', href: '/reviews' },
+    ]
+  }
+  if (role === 'carrier') {
+    return [
+      { label: 'Home', href: '/dashboard/carrier' },
+      { label: 'Browse Jobs', href: '/dashboard/carrier/jobs' },
+      { label: 'Quotes', href: '/dashboard/carrier/quotes' },
+      { label: 'Bookings', href: '/dashboard/carrier/bookings' },
+      { label: 'Wallet', href: '/dashboard/carrier/wallet' },
+      { label: 'Settings', href: '/dashboard/carrier/settings' },
+    ]
+  }
   return [
-    ...(!isCarrier ? [{ label: 'Get Prices', href: '/get-prices' }] : []),
+    { label: 'Get Prices', href: '/get-prices' },
     ...(role
-      ? [
-          {
-            label: isCarrier ? 'Browse Jobs' : 'My Deliveries',
-            href: isCarrier ? '/dashboard/carrier/jobs' : '/dashboard/jobs',
-          },
-        ]
+      ? [{ label: 'My Deliveries', href: '/dashboard/jobs' }]
       : []),
     { label: 'Reviews', href: '/reviews' },
   ]
+}
+
+function BellButton({ unreadCount, onClick, className, live = false }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={live ? 'Open notifications (live)' : 'Open notifications'}
+      className={cn(
+        'relative flex h-10 w-10 items-center justify-center rounded-lg bg-zinc-100 text-zinc-700 hover:bg-zinc-200 transition-colors',
+        className,
+      )}
+    >
+      <Bell size={18} />
+      {live && (
+        <span
+          className="absolute bottom-1 left-1 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-white"
+          title="Live updates connected"
+        />
+      )}
+      {unreadCount > 0 && (
+        <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-pink-600 px-1 text-[10px] font-bold text-white">
+          {unreadCount > 9 ? '9+' : unreadCount}
+        </span>
+      )}
+    </button>
+  )
+}
+
+function HeaderAvatar({ src, name, percent }) {
+  const initial = (name || '?').charAt(0).toUpperCase()
+  return (
+    <span className="relative inline-flex h-8 w-8 shrink-0 items-center justify-center">
+      <span className="h-8 w-8 overflow-hidden rounded-full bg-zinc-900 text-white text-xs font-bold ring-2 ring-white">
+        {src ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={src} alt="" className="h-full w-full object-cover" />
+        ) : (
+          <span className="flex h-full w-full items-center justify-center">
+            {initial}
+          </span>
+        )}
+      </span>
+      {typeof percent === 'number' && (
+        <span className="absolute -bottom-1 -right-1 rounded-full bg-white px-1 text-[9px] font-bold text-zinc-800 ring-1 ring-zinc-200 leading-none py-0.5">
+          {Math.round(percent)}%
+        </span>
+      )}
+    </span>
+  )
 }
 
 export default function NavbarClient({
   user,
   firstName,
   role,
-  unreadCount,
-  notifications,
-  isAdmin,
+  isAdmin = false,
+  pendingCarriers = 0,
+  avatarUrl = null,
+  profilePercent = 0,
 }) {
-  const isCarrier = role === 'carrier'
-  const router = useRouter()
+  const isCarrier = !isAdmin && role === 'carrier'
+  const roleLabel = isAdmin ? 'staff' : role || 'customer'
+  const { unreadCount, openDrawer, live } = useNotifications()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [avatarOpen, setAvatarOpen] = useState(false)
   const [resourcesOpen, setResourcesOpen] = useState(false)
   const [mobileResourcesOpen, setMobileResourcesOpen] = useState(false)
-  const [propsSnapshot, setPropsSnapshot] = useState({ unreadCount, notifications })
-  const [localUnreadCount, setLocalUnreadCount] = useState(unreadCount)
-  const [localNotifications, setLocalNotifications] = useState(notifications)
   const avatarRef = useRef(null)
   const resourcesRef = useRef(null)
 
-  if (propsSnapshot.unreadCount !== unreadCount || propsSnapshot.notifications !== notifications) {
-    setPropsSnapshot({ unreadCount, notifications })
-    setLocalUnreadCount(unreadCount)
-    setLocalNotifications(notifications)
-  }
-
-  function openAvatarMenu() {
-    setAvatarOpen((v) => !v)
-  }
-
-  function markRead(body) {
-    fetch('/api/notifications/mark-read', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    }).catch(() => {})
-  }
-
-  function handleNotificationClick(n) {
-    setAvatarOpen(false)
-    // Optimistically clear this notification from the badge
-    setLocalNotifications((prev) => prev.filter((x) => x.id !== n.id))
-    setLocalUnreadCount((c) => Math.max(0, c - 1))
-    markRead({ notificationIds: [n.id] })
-  }
-
-  function handleMarkAllRead() {
-    setLocalNotifications([])
-    setLocalUnreadCount(0)
-    markRead({ all: true })
-  }
-
-  const navLinks = getNavLinks(role)
+  const navLinks = getNavLinks(role, isAdmin)
+  const dashboardHref = isAdmin
+    ? '/admin'
+    : isCarrier
+      ? '/dashboard/carrier'
+      : '/dashboard'
   const initial = firstName ? firstName.charAt(0).toUpperCase() : '?'
 
   useEffect(() => {
@@ -185,29 +198,36 @@ export default function NavbarClient({
   }, [resourcesOpen])
 
   async function handleLogout() {
-    const supabase = createClient()
-    await supabase.auth.signOut()
-    router.push('/')
-    router.refresh()
+    try {
+      await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' })
+    } catch {
+      /* still leave the session UI */
+    }
+    try {
+      const { disconnectSocket } = await import('@/lib/socket-client')
+      disconnectSocket()
+    } catch {
+      /* ignore */
+    }
+    window.location.assign('/login')
   }
 
   return (
     <>
       <header className="fixed top-0 left-0 right-0 z-50 transition-all duration-300 bg-white/95 backdrop-blur-md shadow-lg shadow-slate-200/20 border-b border-slate-100">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16 lg:h-20">
-            {/* Logo */}
-            <Link href="/" className="flex items-center gap-2.5 group shrink-0">
+          <div className="flex items-center justify-between h-24 lg:h-28">
+            <Link href="/" className="flex items-center gap-2.5 group shrink-0 py-1">
               <Image
                 src="/main/move_eazy_logo.png"
                 alt="Moving Easy"
-                width={140}
-                height={32}
-                className="h-16 w-auto object-contain"
+                width={280}
+                height={88}
+                priority
+                className="h-[4.25rem] sm:h-20 lg:h-24 w-auto object-contain"
               />
             </Link>
 
-            {/* Desktop Nav */}
             <nav className="hidden lg:flex items-center gap-1">
               {navLinks.map((link) => (
                 <Link
@@ -219,7 +239,6 @@ export default function NavbarClient({
                 </Link>
               ))}
 
-              {/* Resources dropdown */}
               <div ref={resourcesRef} className="relative">
                 <button
                   onClick={() => setResourcesOpen((v) => !v)}
@@ -270,161 +289,115 @@ export default function NavbarClient({
               </div>
             </nav>
 
-            {/* Right side: Auth */}
             <div className="hidden lg:flex items-center gap-3">
               {user ? (
-                <div ref={avatarRef} className="relative">
-                  <button
-                    onClick={openAvatarMenu}
-                    className="relative flex items-center gap-3 px-4 h-10 rounded-lg bg-zinc-100 hover:bg-zinc-200 transition-colors"
-                  >
-                    {localUnreadCount > 0 && (
-                      <span className="absolute -top-2 -left-2 flex items-center justify-center w-6 h-6 rounded-full bg-pink-600 text-white text-xs font-bold">
-                        {localUnreadCount > 9 ? '9+' : localUnreadCount}
+                <>
+                  <BellButton unreadCount={unreadCount} onClick={openDrawer} live={live} />
+                  <div ref={avatarRef} className="relative">
+                    <button
+                      onClick={() => setAvatarOpen((v) => !v)}
+                      className="relative flex items-center gap-2.5 pl-1.5 pr-3 h-10 rounded-lg bg-zinc-100 hover:bg-zinc-200 transition-colors"
+                    >
+                      <HeaderAvatar
+                        src={avatarUrl}
+                        name={firstName || 'User'}
+                        percent={profilePercent}
+                      />
+                      <span className="text-sm font-medium text-zinc-900">
+                        {firstName || 'User'}
                       </span>
-                    )}
-                    <span className="text-sm font-medium text-zinc-900">
-                      {firstName || 'User'}
-                    </span>
-                  </button>
+                    </button>
 
-                  <AnimatePresence>
-                    {avatarOpen && (
-                      <motion.div
-                        initial={{ opacity: 0, y: 8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: 8 }}
-                        transition={{ duration: 0.15 }}
-                        className={`absolute top-full right-0 mt-2 bg-white rounded-xl shadow-xl border border-zinc-100 py-2 z-50 ${
-                          localNotifications.length > 0 ? 'w-80' : 'w-48'
-                        }`}
-                      >
-                        <div className="px-4 py-2 border-b border-zinc-100">
-                          <p className="text-sm font-semibold text-zinc-900">
-                            {firstName || 'User'}
-                          </p>
-                          <p className="text-xs text-zinc-500 capitalize">
-                            {role || 'customer'}
-                          </p>
-                        </div>
-
-                        {localNotifications.length > 0 && (
-                          <div className="border-b border-zinc-100 py-1">
-                            <div className="flex items-center justify-between px-4 pt-1 pb-1.5">
-                              <p className="text-xs font-semibold text-zinc-500">
-                                Notifications ({localUnreadCount})
+                    <AnimatePresence>
+                      {avatarOpen && (
+                        <motion.div
+                          initial={{ opacity: 0, y: 8 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: 8 }}
+                          transition={{ duration: 0.15 }}
+                          className="absolute top-full right-0 mt-2 w-52 bg-white rounded-xl shadow-xl border border-zinc-100 py-2 z-50"
+                        >
+                          <div className="px-4 py-2 border-b border-zinc-100 flex items-center gap-3">
+                            <HeaderAvatar
+                              src={avatarUrl}
+                              name={firstName || 'User'}
+                              percent={profilePercent}
+                            />
+                            <div className="min-w-0">
+                              <p className="text-sm font-semibold text-zinc-900 truncate">
+                                {firstName || 'User'}
                               </p>
-                              <button
-                                onClick={handleMarkAllRead}
-                                className="text-xs font-medium text-teal-700 hover:underline"
-                              >
-                                Mark all read
-                              </button>
+                              <p className="text-xs text-zinc-500 capitalize">
+                                {roleLabel}
+                              </p>
                             </div>
-                            {localNotifications.map((n) => {
-                              const style = NOTIFICATION_STYLE[n.type] ?? DEFAULT_STYLE
-                              const Icon = style.icon
-                              const href =
-                                n.link ||
-                                (n.jobId
-                                  ? isCarrier
-                                    ? `/dashboard/carrier/jobs/${n.jobId}`
-                                    : `/dashboard/jobs/${n.jobId}`
-                                  : isCarrier
-                                    ? '/dashboard/carrier'
-                                    : '/dashboard/jobs')
-
-                              return (
-                                <Link
-                                  key={n.id}
-                                  href={href}
-                                  onClick={() => handleNotificationClick(n)}
-                                  className="flex items-start gap-3 px-4 py-2.5 hover:bg-zinc-50 transition-colors"
-                                >
-                                  <span
-                                    className={`mt-0.5 flex-shrink-0 w-7 h-7 flex items-center justify-center rounded-lg ${style.bg}`}
-                                  >
-                                    <Icon size={14} className={style.fg} />
-                                  </span>
-                                  <div className="min-w-0">
-                                    <p className="text-sm font-medium text-zinc-900">{n.title}</p>
-                                    {n.content && (
-                                      <p className="text-xs text-zinc-500 truncate">{n.content}</p>
-                                    )}
-                                  </div>
-                                </Link>
-                              )
-                            })}
                           </div>
-                        )}
 
-                        <Link
-                          href={
-                            isCarrier
-                              ? '/dashboard/carrier/jobs'
-                              : '/dashboard/jobs'
-                          }
-                          onClick={() => setAvatarOpen(false)}
-                          className="flex items-center gap-2 px-4 py-2.5 text-sm text-zinc-700 hover:bg-zinc-50 transition-colors"
-                        >
-                          <Truck size={15} />
-                          {isCarrier ? 'Browse Jobs' : 'My Jobs'}
-                        </Link>
+                          {!isAdmin && (
+                            <Link
+                              href={
+                                isCarrier
+                                  ? '/dashboard/carrier/jobs'
+                                  : '/dashboard/jobs'
+                              }
+                              onClick={() => setAvatarOpen(false)}
+                              className="flex items-center gap-2 px-4 py-2.5 text-sm text-zinc-700 hover:bg-zinc-50 transition-colors"
+                            >
+                              <Truck size={15} />
+                              {isCarrier ? 'Browse Jobs' : 'My Jobs'}
+                            </Link>
+                          )}
 
-                        <Link
-                          href={isCarrier ? '/dashboard/carrier' : '/dashboard'}
-                          onClick={() => setAvatarOpen(false)}
-                          className="flex items-center gap-2 px-4 py-2.5 text-sm text-zinc-700 hover:bg-zinc-50 transition-colors"
-                        >
-                          <LayoutDashboard size={15} />
-                          Dashboard
-                        </Link>
-
-                        <Link
-                          href="/dashboard/account"
-                          onClick={() => setAvatarOpen(false)}
-                          className="flex items-center gap-2 px-4 py-2.5 text-sm text-zinc-700 hover:bg-zinc-50 transition-colors"
-                        >
-                          <User size={15} />
-                          Account
-                        </Link>
-
-                        <Link
-                          href="/dashboard/carrier/settings"
-                          onClick={() => setAvatarOpen(false)}
-                          className="flex items-center gap-2 px-4 py-2.5 text-sm text-zinc-700 hover:bg-zinc-50 transition-colors"
-                        >
-                          <Settings size={15} />
-                          Carrier Settings
-                        </Link>
-
-                        {isAdmin && (
-                        <Link
-                          href="/admin"
-                          onClick={() => setAvatarOpen(false)}
-                          className="flex items-center gap-2 px-4 py-2.5 text-sm text-zinc-700 hover:bg-zinc-50 transition-colors"
-                        >
-                          <Lock size={15} />
-                          Admin
-                        </Link>
-                        )}
-
-                        <div className="border-t border-zinc-100 mt-1 pt-1">
-                          <button
-                            onClick={() => {
-                              setAvatarOpen(false)
-                              handleLogout()
-                            }}
-                            className="flex items-center gap-2 w-full px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 transition-colors"
+                          <Link
+                            href={dashboardHref}
+                            onClick={() => setAvatarOpen(false)}
+                            className="flex items-center gap-2 px-4 py-2.5 text-sm text-zinc-700 hover:bg-zinc-50 transition-colors"
                           >
-                            <LogOut size={15} />
-                            Logout
-                          </button>
-                        </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
+                            {isAdmin ? (
+                              <Lock size={15} />
+                            ) : (
+                              <LayoutDashboard size={15} />
+                            )}
+                            {isAdmin ? 'Admin' : 'Dashboard'}
+                          </Link>
+
+                          <Link
+                            href="/dashboard/account"
+                            onClick={() => setAvatarOpen(false)}
+                            className="flex items-center gap-2 px-4 py-2.5 text-sm text-zinc-700 hover:bg-zinc-50 transition-colors"
+                          >
+                            <User size={15} />
+                            Account
+                          </Link>
+
+                          {isCarrier && (
+                            <Link
+                              href="/dashboard/carrier/settings"
+                              onClick={() => setAvatarOpen(false)}
+                              className="flex items-center gap-2 px-4 py-2.5 text-sm text-zinc-700 hover:bg-zinc-50 transition-colors"
+                            >
+                              <Settings size={15} />
+                              Carrier Settings
+                            </Link>
+                          )}
+
+                          <div className="border-t border-zinc-100 mt-1 pt-1">
+                            <button
+                              onClick={() => {
+                                setAvatarOpen(false)
+                                handleLogout()
+                              }}
+                              className="flex items-center gap-2 w-full px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 transition-colors"
+                            >
+                              <LogOut size={15} />
+                              Logout
+                            </button>
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                </>
               ) : (
                 <>
                   <Link
@@ -443,23 +416,26 @@ export default function NavbarClient({
               )}
             </div>
 
-            {/* Mobile Hamburger */}
-            <button
-              onClick={() => setMobileOpen(!mobileOpen)}
-              className="lg:hidden p-2 rounded-lg transition-colors text-slate-600 hover:bg-slate-100"
-              aria-label="Toggle menu"
-            >
-              {mobileOpen ? (
-                <X className="h-6 w-6" />
-              ) : (
-                <Menu className="h-6 w-6" />
+            <div className="flex items-center gap-2 lg:hidden">
+              {user && (
+                <BellButton unreadCount={unreadCount} onClick={openDrawer} live={live} />
               )}
-            </button>
+              <button
+                onClick={() => setMobileOpen(!mobileOpen)}
+                className="p-2 rounded-lg transition-colors text-slate-600 hover:bg-slate-100"
+                aria-label="Toggle menu"
+              >
+                {mobileOpen ? (
+                  <X className="h-6 w-6" />
+                ) : (
+                  <Menu className="h-6 w-6" />
+                )}
+              </button>
+            </div>
           </div>
         </div>
       </header>
 
-      {/* Mobile Menu */}
       <AnimatePresence>
         {mobileOpen && (
           <>
@@ -521,7 +497,6 @@ export default function NavbarClient({
                   </motion.div>
                 ))}
 
-                {/* Mobile Resources accordion */}
                 <motion.div
                   variants={ITEM_VARIANTS}
                   custom={navLinks.length}
@@ -572,25 +547,45 @@ export default function NavbarClient({
                 {user ? (
                   <>
                     <div className="flex items-center gap-3 px-2 py-1 mb-2">
-                      <div className="flex items-center justify-center w-9 h-9 rounded-full bg-zinc-900 text-white text-sm font-bold">
-                        {initial}
-                      </div>
+                      <HeaderAvatar
+                        src={avatarUrl}
+                        name={firstName || 'User'}
+                        percent={profilePercent}
+                      />
                       <div>
                         <p className="text-sm font-semibold text-zinc-900">
                           {firstName || 'User'}
                         </p>
                         <p className="text-xs text-zinc-500 capitalize">
-                          {role || 'customer'}
+                          {roleLabel}
                         </p>
                       </div>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileOpen(false)
+                        openDrawer()
+                      }}
+                      className="flex w-full items-center justify-between rounded-lg px-4 py-2.5 text-sm text-zinc-700 hover:bg-zinc-50"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <Bell size={15} />
+                        Notifications
+                      </span>
+                      {unreadCount > 0 && (
+                        <span className="rounded-full bg-pink-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                          {unreadCount > 9 ? '9+' : unreadCount}
+                        </span>
+                      )}
+                    </button>
                     <Link
-                      href="/dashboard"
+                      href={dashboardHref}
                       onClick={() => setMobileOpen(false)}
                       prefetch={false}
                       className="block w-full py-2.5 text-sm text-zinc-700 hover:bg-zinc-50 rounded-lg px-4"
                     >
-                      Dashboard
+                      {isAdmin ? 'Admin' : 'Dashboard'}
                     </Link>
                     <Link
                       href="/dashboard/account"
@@ -600,6 +595,16 @@ export default function NavbarClient({
                     >
                       Account
                     </Link>
+                    {isCarrier && (
+                      <Link
+                        href="/dashboard/carrier/settings"
+                        onClick={() => setMobileOpen(false)}
+                        prefetch={false}
+                        className="block w-full py-2.5 text-sm text-zinc-700 hover:bg-zinc-50 rounded-lg px-4"
+                      >
+                        Carrier Settings
+                      </Link>
+                    )}
                     <button
                       onClick={() => {
                         setMobileOpen(false)
@@ -635,6 +640,15 @@ export default function NavbarClient({
           </>
         )}
       </AnimatePresence>
+
+      {!mobileOpen && (
+        <MobileBottomBar
+          role={role}
+          isAdmin={isAdmin}
+          unreadCount={unreadCount || 0}
+          pendingCarriers={pendingCarriers}
+        />
+      )}
     </>
   )
 }

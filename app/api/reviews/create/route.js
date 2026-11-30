@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
-import { supabaseAdmin } from '@/lib/supabase/admin'
+import { createClient } from '@/lib/db'
+import { getAuthUser } from '@/lib/auth'
+import { supabaseAdmin } from '@/lib/db'
 import { serverError } from '@/lib/api-errors'
 import { notify } from '@/lib/notifications'
 
@@ -8,10 +9,8 @@ import { notify } from '@/lib/notifications'
 // Only the booking's customer, only once the work is completed, only once.
 // Everything else (job, carrier) is taken from the booking — never the client.
 export async function POST(req) {
+  const user = await getAuthUser()
   const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Unauthenticated' }, { status: 401 })
 
   const body = await req.json().catch(() => ({}))

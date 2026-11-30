@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { stripe } from '@/lib/stripe'
-import { supabaseAdmin } from '@/lib/supabase/admin'
+import { supabaseAdmin } from '@/lib/db'
 import { trySendEmail } from '@/lib/email'
 import { walletTopupReceipt } from '@/lib/email-templates'
 import { getUserContact } from '@/lib/users'

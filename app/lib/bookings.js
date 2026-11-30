@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { supabaseAdmin } from '@/lib/supabase/admin'
+import { supabaseAdmin } from '@/lib/db'
 import { trySendEmail } from '@/lib/email'
 import {
   bookingCancelled,

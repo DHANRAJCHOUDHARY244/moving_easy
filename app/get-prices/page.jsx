@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation'
-import { createClient } from '@/lib/supabase/server'
+import { createClient } from '@/lib/db'
+import { getAuthUser } from '@/lib/auth'
 import GetPricesClient from './GetPricesClient'
 
 export const metadata = {
@@ -7,10 +8,8 @@ export const metadata = {
 }
 
 export default async function GetPricesPage() {
+  const user = await getAuthUser()
   const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
 
   if (!user) redirect('/login')
 

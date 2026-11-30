@@ -3,9 +3,11 @@
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { toast } from 'sonner'
+import { useRouter } from 'next/navigation'
 import { identitySchema, TIMEZONE_OPTIONS } from '../schemas'
 
 export default function IdentityTab({ profile, carrier, userEmail }) {
+  const router = useRouter()
   const {
     register,
     handleSubmit,
@@ -14,9 +16,10 @@ export default function IdentityTab({ profile, carrier, userEmail }) {
     resolver: zodResolver(identitySchema),
     defaultValues: {
       email: userEmail ?? '',
+      first_name: profile?.first_name ?? '',
       last_name: profile?.last_name ?? '',
       date_of_birth: profile?.date_of_birth ?? '',
-      timezone: carrier?.timezone ?? 'Pacific/Auckland',
+      timezone: carrier?.timezone || profile?.timezone || 'Pacific/Auckland',
       new_password: '',
     },
   })
@@ -29,6 +32,7 @@ export default function IdentityTab({ profile, carrier, userEmail }) {
     })
     if (res.ok) {
       toast.success('Identity updated')
+      router.refresh()
     } else {
       const err = await res.json()
       toast.error(err.error ?? 'Failed to update')
@@ -40,52 +44,39 @@ export default function IdentityTab({ profile, carrier, userEmail }) {
       <h2 className="text-lg font-bold text-gray-900 mb-6">Identity</h2>
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
-        {/* First name — read-only */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            First name
-          </label>
-          <input
-            value={profile?.first_name ?? ''}
-            disabled
-            className="w-full rounded-lg border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm text-gray-400 cursor-not-allowed"
-          />
-          <p className="text-xs text-gray-400 mt-1">
-            Account settings to make a change
-          </p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              First name
+            </label>
+            <input
+              {...register('first_name')}
+              className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
+              placeholder="Your first name"
+            />
+            {errors.first_name && (
+              <p className="text-red-500 text-xs mt-1">
+                {errors.first_name.message}
+              </p>
+            )}
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Last name
+            </label>
+            <input
+              {...register('last_name')}
+              className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
+              placeholder="Your last name"
+            />
+            {errors.last_name && (
+              <p className="text-red-500 text-xs mt-1">
+                {errors.last_name.message}
+              </p>
+            )}
+          </div>
         </div>
 
-        {/* Last name — editable */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            Last name
-          </label>
-          <input
-            value={profile?.last_name ?? ''}
-            disabled
-            className="w-full rounded-lg border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm text-gray-400 cursor-not-allowed"
-          />
-          <p className="text-xs text-gray-400 mt-1">
-            Account settings to make a change
-          </p>
-        </div>
-        {/* <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            Last name
-          </label>
-          <input
-            {...register('last_name')}
-            className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
-            placeholder="Your last name"
-          />
-          {errors.last_name && (
-            <p className="text-red-500 text-xs mt-1">
-              {errors.last_name.message}
-            </p>
-          )}
-        </div> */}
-
-        {/* Date of birth — editable */}
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">
             Date of birth
@@ -105,7 +96,6 @@ export default function IdentityTab({ profile, carrier, userEmail }) {
           )}
         </div>
 
-        {/* Email */}
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">
             Email address
@@ -113,16 +103,15 @@ export default function IdentityTab({ profile, carrier, userEmail }) {
           <input
             type="email"
             {...register('email')}
-            className={`w-full rounded-lg border px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-gray-900 ${
-              errors.email ? 'border-red-400 bg-red-50' : 'border-gray-300'
-            }`}
+            readOnly
+            className="w-full rounded-lg border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm text-gray-600 cursor-not-allowed"
           />
-          {errors.email && (
-            <p className="text-red-500 text-xs mt-1">{errors.email.message}</p>
-          )}
+          <p className="text-xs text-gray-400 mt-1">
+            Email can&apos;t be changed here. Contact support if you need a new
+            address.
+          </p>
         </div>
 
-        {/* Timezone */}
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">
             Time zone
@@ -146,7 +135,6 @@ export default function IdentityTab({ profile, carrier, userEmail }) {
           )}
         </div>
 
-        {/* New password */}
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">
             New password

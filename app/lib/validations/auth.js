@@ -41,7 +41,29 @@ const lastName = z.string().min(1, 'Last name is required')
 export const loginSchema = z.object({
   email: emailField,
   password: passwordMin6,
+  rememberMe: z.boolean().optional().default(true),
 })
+
+export const forgotPasswordSchema = z.object({
+  email: emailField,
+})
+
+export const otpSchema = z.object({
+  otp: z
+    .string()
+    .min(1, 'OTP is required')
+    .regex(/^\d{6,8}$/, 'Enter the 6-digit code from your email'),
+})
+
+export const resetPasswordSchema = z
+  .object({
+    password: passwordMin8,
+    confirmPassword,
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: 'Passwords do not match',
+    path: ['confirmPassword'],
+  })
 
 // ── Customer register schema ───────────────────────────────────────────
 

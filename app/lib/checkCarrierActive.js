@@ -1,12 +1,9 @@
-import { createClient } from '@/lib/supabase/server'
-
+import { createClient } from '@/lib/db'
+import { getAuthUser } from '@/lib/auth'
 export async function getActiveCarrier() {
+  const user = await getAuthUser()
+  if (!user) return { user: null, carrier: null }
   const supabase = await createClient()
-  const {
-    data: { session },
-  } = await supabase.auth.getSession()
-  if (!session) return { user: null, carrier: null }
-  const user = session.user
   const { data: carrier } = await supabase
     .from('carrier_profiles')
     .select('*')

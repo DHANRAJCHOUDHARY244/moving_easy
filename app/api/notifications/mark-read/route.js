@@ -1,13 +1,12 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
+import { createClient } from '@/lib/db'
+import { getAuthUser } from '@/lib/auth'
 import { serverError } from '@/lib/api-errors'
 
 // POST /api/notifications/mark-read { notificationIds: [...] } | { all: true }
 export async function POST(req) {
+  const user = await getAuthUser()
   const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Unauthenticated' }, { status: 401 })
 
   const { notificationIds, all } = await req.json().catch(() => ({}))

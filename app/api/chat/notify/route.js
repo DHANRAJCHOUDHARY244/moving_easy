@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
-import { supabaseAdmin } from '@/lib/supabase/admin'
+import { createClient } from '@/lib/db'
+import { getAuthUser } from '@/lib/auth'
+import { supabaseAdmin } from '@/lib/db'
 import { trySendEmail } from '@/lib/email'
 import { newChatMessage } from '@/lib/email-templates'
 import { getUserContact } from '@/lib/users'
@@ -11,10 +12,8 @@ const QUIET_MS = 15 * 60 * 1000
 
 // POST /api/chat/notify { conversationId } — called by ChatPanel after a send
 export async function POST(req) {
+  const user = await getAuthUser()
   const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Unauthenticated' }, { status: 401 })
 
   const { conversationId } = await req.json().catch(() => ({}))

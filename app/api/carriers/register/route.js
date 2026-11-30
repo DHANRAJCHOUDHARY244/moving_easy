@@ -1,4 +1,5 @@
-import { createClient } from '@/lib/supabase/server'
+import { createClient } from '@/lib/db'
+import { getAuthUser } from '@/lib/auth'
 import { NextResponse } from 'next/server'
 import { carrierApiSchema } from '@/lib/validations/auth'
 import { trySendEmail } from '@/lib/email'
@@ -9,11 +10,8 @@ import {
 import { serverError } from '@/lib/api-errors'
 
 export async function POST(req) {
+  const user = await getAuthUser()
   const supabase = await createClient()
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
 
   if (!user) {
     return NextResponse.json({ error: 'Unauthenticated' }, { status: 401 })

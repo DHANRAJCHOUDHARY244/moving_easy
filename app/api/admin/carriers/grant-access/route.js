@@ -1,25 +1,20 @@
 import { NextResponse } from 'next/server'
-import { cookies } from 'next/headers'
-import { verifyAdminToken, COOKIE_NAME } from '@/lib/admin-auth'
-import { createServiceClient } from '@/lib/supabase/service-role'
+import { createServiceClient } from '@/lib/db'
 import { sendEmail } from '@/lib/email'
 import { carrierApproved } from '@/lib/email-templates'
 import { loadChecklist } from '@/lib/carrier-profile'
 import { serverError } from '@/lib/api-errors'
+import { requireAdminApi } from '@/lib/require-admin'
 
 export async function POST(req) {
-  const cookieStore = await cookies()
-  const token = cookieStore.get(COOKIE_NAME)?.value
-  if (!token || !verifyAdminToken(token)) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  }
+  const gate = await requireAdminApi()
+  if (!gate.ok) return gate.response
 
   try {
     const { carrierId } = await req.json()
 
     const supabase = createServiceClient()
 
-    // Fetch carrier profile (email lives in auth.users, not carrier_profiles)
     const { data: carrier } = await supabase
       .from('carrier_profiles')
       .select('id, public_name')
@@ -30,14 +25,25 @@ export async function POST(req) {
       return NextResponse.json({ error: 'Carrier not found' }, { status: 404 })
     }
 
-    // Get email from auth
-    let email = null
-    try {
-      const { data: authUser } = await supabase.auth.admin.getUserById(carrierId)
-      email = authUser?.user?.email || null
-    } catch (_) {
-      // auth.admin may not be available
+    const checklist = await loadChecklist(carrierId)
+    if (!checklist.complete) {
+      return NextResponse.json(
+        {
+          error:
+            'Carrier profile is incomplete. Ask them to upload all documents and finish every checklist step before approval.',
+          missing: checklist.missing.map((i) => i.label),
+          code: 'PROFILE_INCOMPLETE',
+        },
+        { status: 400 },
+      )
     }
+
+    const { data: profileRow } = await supabase
+      .from('profiles')
+      .select('email')
+      .eq('id', carrierId)
+      .maybeSingle()
+    const email = profileRow?.email || null
 
     // Update status
     const { error } = await supabase
@@ -49,6 +55,9 @@ export async function POST(req) {
       return serverError('admin/carriers/grant-access', error)
     }
 
+    const { upsertCarrierReviewMeta } = await import('@/lib/account-flags')
+    await upsertCarrierReviewMeta(carrierId, { rejection_reason: null })
+
     // Send email notification
     if (email) {
       try {
@@ -56,7 +65,7 @@ export async function POST(req) {
           to: email,
           ...carrierApproved({
             name: carrier.public_name,
-            missingSteps: (await loadChecklist(carrierId)).missing.map((i) => i.label),
+            missingSteps: [],
           }),
         })
       } catch (emailErr) {

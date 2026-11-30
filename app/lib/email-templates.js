@@ -255,6 +255,23 @@ export function carrierApplicationForAdmin({ name, company, email, carrierId }) 
   }
 }
 
+export function carrierReadyForReview({ name, company, email, carrierId }) {
+  return {
+    subject: `Carrier ready for review: ${name}`,
+    html: layout({
+      heading: 'Profile complete — ready to review',
+      intro: 'A pending carrier has finished their profile checklist and is ready for approve / reject.',
+      body: table([
+        ['Name', name],
+        ['Company', company],
+        ['Email', email],
+      ]),
+      cta: { href: `${APP_URL()}/admin/carriers/${carrierId}`, label: 'Review application' },
+      footer: 'Sent to the Moving Easy admin address.',
+    }),
+  }
+}
+
 export function carrierApproved({ name, missingSteps = [] }) {
   const ready = missingSteps.length === 0
   return {
@@ -284,13 +301,54 @@ export function profileReminder({ name, missingSteps }) {
   }
 }
 
-export function carrierRejected({ name }) {
+export function carrierRejected({ name, reason }) {
   return {
     subject: 'Update on your carrier application',
     html: layout({
       heading: 'Application not approved',
       intro: `Hi ${esc(name || 'there')},<br/>Thanks for your interest in Moving Easy. Unfortunately we can't approve your carrier application at this time.`,
-      body: `<p style="color:#4b5563;font-size:14px;line-height:1.55;margin:0 0 24px">If you think this is a mistake, or your details have changed, reply to this email and our team will take another look.</p>`,
+      body:
+        (reason
+          ? `<div style="background:#fef2f2;border-radius:12px;padding:16px 20px;margin-bottom:24px"><p style="margin:0;font-size:14px;color:#991b1b"><strong>Reason:</strong> ${esc(reason)}</p></div>`
+          : '') +
+        `<p style="color:#4b5563;font-size:14px;line-height:1.55;margin:0 0 24px">You can update your profile and documents, then resubmit for approval from your carrier settings.</p>`,
+      cta: {
+        href: `${APP_URL()}/dashboard/carrier/settings`,
+        label: 'Update my application',
+      },
+    }),
+  }
+}
+
+export function adminInviteUser({ name, email, tempPassword, role }) {
+  return {
+    subject: 'Your Moving Easy account',
+    html: layout({
+      heading: 'Account created for you',
+      intro: `Hi ${esc(name || 'there')},<br/>An administrator created a Moving Easy account for you.`,
+      body: table([
+        ['Email', email, { mono: true }],
+        ['Temporary password', tempPassword, { mono: true }],
+        ['Role', role],
+      ]),
+      cta: { href: `${APP_URL()}/login`, label: 'Sign in' },
+      footer:
+        'After you sign in you will be asked to set a new password before using the dashboard.',
+    }),
+  }
+}
+
+export function carrierResubmittedForAdmin({ name, email, carrierId }) {
+  return {
+    subject: `Carrier resubmitted: ${name || email}`,
+    html: layout({
+      heading: 'Carrier resubmitted for approval',
+      intro: `${esc(name || email)} has updated their application and asked for another review.`,
+      cta: {
+        href: `${APP_URL()}/admin/carriers/${carrierId}`,
+        label: 'Review carrier',
+      },
+      footer: 'Sent to the Moving Easy admin address.',
     }),
   }
 }
@@ -392,4 +450,17 @@ export function bookingCancelled({ recipientName, cancelledBy, reason, reopened,
       },
     }),
   }
+}
+
+/** OTP for VERIFY_OTP or FORGOT_PASSWORD_OTP */
+export function otpEmail({ code, purpose, firstName }) {
+  const isReset = purpose === 'FORGOT_PASSWORD_OTP'
+  return layout({
+    heading: isReset ? 'Reset your password' : 'Verify your email',
+    intro: `Hi ${esc(firstName || 'there')}, use this code within 10 minutes:`,
+    body: `<p style="font-size:32px;letter-spacing:8px;font-weight:700;color:#111827;margin:0 0 16px">${esc(code)}</p>`,
+    footer: isReset
+      ? 'If you did not ask to reset your password, you can ignore this email.'
+      : 'If you did not create an account, you can ignore this email.',
+  })
 }

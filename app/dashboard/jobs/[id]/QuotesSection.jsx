@@ -9,8 +9,15 @@ import {
   formatCollectionWindow,
   isQuoteExpired,
 } from '@/lib/quotes'
+import PaginatedItems from '@/components/PaginatedItems'
 
-export default function QuotesSection({ quotes, job, userId, conversationsByCarrier = {} }) {
+export default function QuotesSection({
+  quotes,
+  job,
+  userId,
+  conversationsByCarrier = {},
+  sidebarConversationId = null,
+}) {
   const [expanded, setExpanded] = useState(null)
 
   if (!quotes?.length) {
@@ -22,8 +29,10 @@ export default function QuotesSection({ quotes, job, userId, conversationsByCarr
   }
 
   return (
-    <div className="border border-gray-200 rounded-sm divide-y divide-gray-100">
-      {quotes.map((quote) => {
+    <PaginatedItems items={quotes} resetKey={job?.id || 'quotes'}>
+      {(pageQuotes) => (
+    <div className="-mx-1 divide-y divide-slate-100 sm:-mx-0">
+      {pageQuotes.map((quote) => {
         const carrier = quote.carrier ?? {}
         const recentReview = quote.recentReview ?? null
         const isExpanded = expanded === quote.id
@@ -57,7 +66,7 @@ export default function QuotesSection({ quotes, job, userId, conversationsByCarr
                   {carrier.public_name ?? quote.carrier_profiles?.public_name ?? 'Carrier'}
                 </span>
                 {carrier.average_rating > 0 && (
-                  <span className="bg-gray-900 text-white text-xs font-bold px-1.5 py-0.5 rounded">
+                  <span className="rounded bg-teal-700 px-1.5 py-0.5 text-xs font-bold text-white">
                     {Number(carrier.average_rating).toFixed(1)}
                   </span>
                 )}
@@ -274,22 +283,27 @@ export default function QuotesSection({ quotes, job, userId, conversationsByCarr
                     )}
                   </div>
 
-                  {/* Chat with carrier */}
-                  {conversationsByCarrier[quote.carrier_id] && (
-                    <div className="mb-6 pb-5 border-b border-gray-100">
-                      <ChatPanel
-                        conversationId={conversationsByCarrier[quote.carrier_id]}
-                        currentUserId={userId}
-                      />
-                    </div>
-                  )}
+                  {/* Chat — skip if already shown in the page sidebar */}
+                  {conversationsByCarrier[quote.carrier_id] &&
+                    conversationsByCarrier[quote.carrier_id] !==
+                      sidebarConversationId && (
+                      <div className="mb-6 border-b border-slate-100 pb-5">
+                        <ChatPanel
+                          conversationId={
+                            conversationsByCarrier[quote.carrier_id]
+                          }
+                          currentUserId={userId}
+                          compact
+                        />
+                      </div>
+                    )}
 
                   {/* Most recent review */}
                   {recentReview && (
                     <div className="mb-6 pb-5 border-b border-gray-100">
                       <p className="text-base font-bold text-gray-900 mb-4">
                         A recent review was rated as{' '}
-                        <span className="bg-gray-900 text-white text-sm font-bold px-2 py-0.5 rounded-md">
+                        <span className="rounded-md bg-teal-700 px-2 py-0.5 text-sm font-bold text-white">
                           {ratingLabel}
                         </span>
                       </p>
@@ -356,5 +370,7 @@ export default function QuotesSection({ quotes, job, userId, conversationsByCarr
         )
       })}
     </div>
+      )}
+    </PaginatedItems>
   )
 }

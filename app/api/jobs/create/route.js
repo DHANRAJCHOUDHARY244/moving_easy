@@ -1,14 +1,14 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
+import { createClient } from '@/lib/db'
+import { getAuthUser } from '@/lib/auth'
 import { uploadToS3, inspectUpload, UploadError } from '@/lib/uploadToS3'
 import { sendEmailBatch } from '@/lib/email'
 import { newJobForCarrier } from '@/lib/email-templates'
 import { getUserContact } from '@/lib/users'
 import { loadChecklists } from '@/lib/carrier-profile'
-import { notifyMany } from '@/lib/notifications'
+import { notifyMany, notifyStaffAdmins } from '@/lib/notifications'
 import { MAX_JOB_PHOTOS } from '@/lib/upload-rules'
-import { supabaseAdmin } from '@/lib/supabase/admin'
-
+import { supabaseAdmin } from '@/lib/db'
 const MAX_ITEMS = 100
 const MAX_DESCRIPTION = 2000
 
@@ -16,15 +16,9 @@ const str = (v, max = 300) => (v == null ? null : String(v).trim().slice(0, max)
 const num = (v) => (v === '' || v == null || !Number.isFinite(Number(v)) ? null : Number(v))
 
 export async function POST(req) {
-  // Create Supabase server client
+  const user = await getAuthUser()
   const supabase = await createClient()
 
-  // Get logged in user
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
-  // User must be logged in
   if (!user) {
     return NextResponse.json({ error: 'Unauthenticated' }, { status: 401 })
   }
@@ -195,6 +189,22 @@ export async function POST(req) {
     await notifyCarriers(job)
   } catch (emailErr) {
     console.error('[jobs/create] Carrier notification failed:', emailErr.message)
+  }
+
+  try {
+    const jobLabel = String(job.type ?? 'move').replace(/_/g, ' ')
+    await notifyStaffAdmins({
+      type: 'new_job',
+      title: `New ${jobLabel} request`,
+      content: [job.pickup_address, job.delivery_address]
+        .map((a) => String(a ?? '').split(',').slice(-2).join(',').trim())
+        .filter(Boolean)
+        .join(' → '),
+      link: `/admin/jobs/${job.id}`,
+      jobId: job.id,
+    })
+  } catch (adminErr) {
+    console.error('[jobs/create] Admin notification failed:', adminErr.message)
   }
 
   return NextResponse.json({

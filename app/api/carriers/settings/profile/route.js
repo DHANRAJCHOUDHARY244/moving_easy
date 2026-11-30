@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
+import { createClient } from '@/lib/db'
+import { getAuthUser } from '@/lib/auth'
 import { serverError } from '@/lib/api-errors'
+import { notifyAdminIfReadyForReview } from '@/lib/notify-admin-ready'
 
 export async function PATCH(req) {
+  const user = await getAuthUser()
   const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Unauthenticated' }, { status: 401 })
 
   const body = await req.json()
@@ -18,5 +18,6 @@ export async function PATCH(req) {
     .eq('id', user.id)
 
   if (error) return serverError('carriers/settings/profile', error)
+  await notifyAdminIfReadyForReview(user.id)
   return NextResponse.json({ success: true })
 }

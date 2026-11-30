@@ -1,4 +1,4 @@
-import { createClient } from '@/lib/supabase/server'
+import { createClient } from '@/lib/db'
 import Link from 'next/link'
 import RecentReviewsAnimated from './RecentReviewsAnimated'
 

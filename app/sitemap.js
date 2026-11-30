@@ -1,6 +1,5 @@
 import { SITE_URL } from '@/lib/site'
-import { supabaseAdmin } from '@/lib/supabase/admin'
-
+import { supabaseAdmin } from '@/lib/db'
 const STATIC_PAGES = [
   { path: '', priority: 1, changeFrequency: 'weekly' },
   { path: '/get-prices', priority: 0.9, changeFrequency: 'monthly' },

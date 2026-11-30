@@ -18,9 +18,15 @@ function GetPricesInner() {
 
   useEffect(() => {
     const type = searchParams.get('type')
-    if (type && !wizard.state.jobType) {
-      wizard.update({ jobType: type, step: 2 })
+    if (!type) return
+    // URL from hero wins over any restored wizard draft
+    wizard.update({ jobType: type, step: Math.max(wizard.state.step, 2) })
+    try {
+      localStorage.setItem('me_hero_job_type', type)
+    } catch {
+      /* private mode */
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- apply URL type once
   }, [searchParams])
 
   return (

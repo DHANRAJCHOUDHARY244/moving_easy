@@ -2,7 +2,6 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { createClient } from '@/lib/supabase/client'
 
 const JOB_TYPE_LABELS = {
   home_move: 'Home Move',
@@ -32,27 +31,17 @@ function formatDate(d) {
 }
 
 export default function Step4Review({ wizard }) {
-  const { state, prevStep } = wizard
+  const { state, prevStep, reset } = wizard
 
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
   const router = useRouter()
-  const supabase = createClient()
 
   const submit = async () => {
     try {
       setLoading(true)
       setError('')
-
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
-
-      if (!user) {
-        router.push('/login?redirect=/get-prices')
-        return
-      }
 
       // Convert File objects to base64 using browser-native APIs only.
       // Buffer.from() is a Node.js API — NOT available in the browser.
@@ -118,10 +107,16 @@ export default function Step4Review({ wizard }) {
         headers: {
           'Content-Type': 'application/json',
         },
+        credentials: 'include',
         body: JSON.stringify(payload),
       })
 
       const data = await res.json()
+
+      if (res.status === 401) {
+        router.push('/login?redirect=/get-prices')
+        return
+      }
 
       if (!res.ok) {
         setError(data.error || 'Something went wrong.')
@@ -129,6 +124,7 @@ export default function Step4Review({ wizard }) {
         return
       }
 
+      reset()
       //   router.push(`/dashboard/customer/jobs/${data.jobId}?new=true`)
       router.push(`/dashboard/jobs/${data.jobId}?new=true`)
     } catch (err) {
@@ -297,9 +293,7 @@ export default function Step4Review({ wizard }) {
 
 // import { useState } from 'react'
 // import { useRouter } from 'next/navigation'
-// import { createClient } from '@/lib/supabase/client'
-
-// const JOB_TYPE_LABELS = {
+// import { getDb } from '@/lib/db'// const JOB_TYPE_LABELS = {
 //   home_move: 'Home Move',
 //   office_move: 'Office Move',
 //   storage_move: 'Storage Move',

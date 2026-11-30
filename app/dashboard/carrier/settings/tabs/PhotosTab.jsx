@@ -12,10 +12,19 @@ import {
 } from 'lucide-react'
 import { ACCEPT, checkFileClient } from '@/lib/upload-rules'
 
-export default function PhotosTab({ carrierId, photos: initial }) {
+export default function PhotosTab({
+  carrierId,
+  photos: initial,
+  onPhotosChange,
+}) {
   const [photos, setPhotos] = useState(initial ?? [])
   const [uploading, setUploading] = useState(false)
   const fileRef = useRef(null)
+
+  function commitPhotos(next) {
+    setPhotos(next)
+    onPhotosChange?.(next)
+  }
 
   // Find the profile photo (first one, or explicitly marked)
   const profilePhotoIndex = 0 // first photo is always profile photo
@@ -41,7 +50,7 @@ export default function PhotosTab({ carrierId, photos: initial }) {
       })
       if (res.ok) {
         const json = await res.json()
-        setPhotos((prev) => [...prev, json.data.url])
+        commitPhotos([...photos, json.data.url])
         toast.success('Photo uploaded')
         if (fileRef.current) fileRef.current.value = ''
       } else {
@@ -65,7 +74,7 @@ export default function PhotosTab({ carrierId, photos: initial }) {
       { method: 'DELETE' },
     )
     if (res.ok) {
-      setPhotos((prev) => prev.filter((_, i) => i !== index))
+      commitPhotos(photos.filter((_, i) => i !== index))
       toast.success('Photo removed')
     } else {
       toast.error('Failed to remove')
@@ -83,7 +92,7 @@ export default function PhotosTab({ carrierId, photos: initial }) {
       const reordered = [...photos]
       const [moved] = reordered.splice(index, 1)
       reordered.unshift(moved)
-      setPhotos(reordered)
+      commitPhotos(reordered)
       toast.success('Profile photo set')
     } else {
       toast.error('Failed to update')
@@ -93,12 +102,13 @@ export default function PhotosTab({ carrierId, photos: initial }) {
   async function handleMove(index, direction) {
     const newIndex = index + direction
     if (newIndex < 0 || newIndex >= photos.length) return
+    const previous = photos
     const reordered = [...photos]
     ;[reordered[index], reordered[newIndex]] = [
       reordered[newIndex],
       reordered[index],
     ]
-    setPhotos(reordered)
+    commitPhotos(reordered)
 
     // Persist reorder
     const res = await fetch('/api/carriers/settings/photos/reorder', {
@@ -107,8 +117,7 @@ export default function PhotosTab({ carrierId, photos: initial }) {
       body: JSON.stringify({ fromIndex: index, toIndex: newIndex }),
     })
     if (!res.ok) {
-      // Revert on failure
-      setPhotos(photos)
+      commitPhotos(previous)
       toast.error('Failed to reorder')
     }
   }

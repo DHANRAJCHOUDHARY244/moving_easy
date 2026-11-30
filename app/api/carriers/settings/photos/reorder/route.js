@@ -1,16 +1,15 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
+import { createClient } from '@/lib/db'
+import { getAuthUser } from '@/lib/auth'
 import { serverError } from '@/lib/api-errors'
 
 export async function POST(req) {
+  const user = await getAuthUser()
   const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Unauthenticated' }, { status: 401 })
 
   const body = await req.json()
-  const { fromIndex, toIndex } = body
+  let { fromIndex, toIndex, makeProfile } = body
 
   const { data: carrier } = await supabase
     .from('carrier_profiles')
@@ -19,11 +18,23 @@ export async function POST(req) {
     .single()
 
   const photos = [...(carrier?.photos ?? [])]
-  if (fromIndex < 0 || fromIndex >= photos.length) {
-    return NextResponse.json({ error: 'Invalid fromIndex' }, { status: 400 })
+  if (!photos.length) {
+    return NextResponse.json({ error: 'No photos' }, { status: 400 })
   }
-  if (toIndex < 0 || toIndex >= photos.length) {
-    return NextResponse.json({ error: 'Invalid toIndex' }, { status: 400 })
+
+  // Newly uploaded photo is last — promote to profile (index 0)
+  if (makeProfile === true || fromIndex === -1) {
+    fromIndex = photos.length - 1
+    toIndex = 0
+  }
+
+  if (
+    fromIndex < 0 ||
+    fromIndex >= photos.length ||
+    toIndex < 0 ||
+    toIndex >= photos.length
+  ) {
+    return NextResponse.json({ error: 'Invalid index' }, { status: 400 })
   }
 
   const [moved] = photos.splice(fromIndex, 1)
@@ -35,5 +46,13 @@ export async function POST(req) {
     .eq('id', user.id)
 
   if (error) return serverError('carriers/settings/photos/reorder', error)
-  return NextResponse.json({ success: true })
+
+  if (photos[0]) {
+    await supabase
+      .from('profiles')
+      .update({ avatar_url: photos[0] })
+      .eq('id', user.id)
+  }
+
+  return NextResponse.json({ success: true, photos })
 }

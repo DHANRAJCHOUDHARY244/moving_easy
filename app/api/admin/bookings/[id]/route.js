@@ -1,15 +1,11 @@
 import { NextResponse } from 'next/server'
-import { cookies } from 'next/headers'
-import { verifyAdminToken, COOKIE_NAME } from '@/lib/admin-auth'
 import { cancelBooking, completeBooking } from '@/lib/bookings'
+import { requireAdminApi } from '@/lib/require-admin'
 
 // POST /api/admin/bookings/:id { action: 'complete' | 'cancel', reason, reopen }
 export async function POST(req, { params }) {
-  const cookieStore = await cookies()
-  const token = cookieStore.get(COOKIE_NAME)?.value
-  if (!token || !verifyAdminToken(token)) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  }
+  const gate = await requireAdminApi()
+  if (!gate.ok) return gate.response
 
   const { id } = await params
   const { action, reason, reopen } = await req.json().catch(() => ({}))

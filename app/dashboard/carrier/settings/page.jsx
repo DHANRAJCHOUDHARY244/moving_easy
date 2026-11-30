@@ -1,29 +1,38 @@
-import { createClient } from '@/lib/supabase/server'
+import { createClient } from '@/lib/db'
+import { getAuthUser } from '@/lib/auth'
 import { redirect } from 'next/navigation'
 import SettingsTabs from './SettingsTabs'
 
 export default async function CarrierSettingsPage({ searchParams }) {
   const { tab } = await searchParams
+  const user = await getAuthUser()
   const supabase = await createClient()
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
   if (!user) redirect('/login')
 
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('first_name, last_name, date_of_birth, role')
-    .eq('id', user.id)
-    .single()
+  const [{ data: profile }, { data: carrier }] = await Promise.all([
+    supabase
+      .from('profiles')
+      .select(
+        'first_name, last_name, date_of_birth, role, avatar_url, timezone, phone, email_verified_at',
+      )
+      .eq('id', user.id)
+      .single(),
+    supabase.from('carrier_profiles').select('*').eq('id', user.id).maybeSingle(),
+  ])
 
-  if (profile?.role !== 'carrier') redirect('/dashboard')
+  // Carrier settings require a carrier account (role and/or carrier_profiles row)
+  if (profile?.role !== 'carrier' && !carrier) {
+    redirect('/dashboard')
+  }
 
-  const { data: carrier } = await supabase
-    .from('carrier_profiles')
-    .select('*')
-    .eq('id', user.id)
-    .single()
+  // Heal mismatched accounts: carrier profile exists but role still "customer"
+  if (carrier && profile?.role !== 'carrier') {
+    const { createServiceClient } = await import('@/lib/db')
+    await createServiceClient()
+      .from('profiles')
+      .update({ role: 'carrier' })
+      .eq('id', user.id)
+  }
 
   // Fetch related data in parallel
   const [

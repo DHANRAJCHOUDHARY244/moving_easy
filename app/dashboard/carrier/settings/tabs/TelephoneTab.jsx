@@ -73,7 +73,7 @@ export default function TelephoneTab({ carrierId, telephones: initial }) {
           onSubmit={handleSubmit(onAdd)}
           className="mb-6 p-4 bg-gray-50 rounded-xl border border-gray-200 space-y-3"
         >
-          <div className="grid grid-cols-[100px_1fr_120px] gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[100px_1fr_120px]">
             <div>
               <label className="block text-xs font-medium text-gray-500 mb-1">
                 Code

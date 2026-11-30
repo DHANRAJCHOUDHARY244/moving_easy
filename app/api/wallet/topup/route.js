@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
+import { createClient } from '@/lib/db'
+import { getAuthUser } from '@/lib/auth'
 import { stripe } from '@/lib/stripe'
 
 const MIN_TOPUP = 1
@@ -7,16 +8,12 @@ const MAX_TOPUP = 10000
 
 export async function POST(req) {
   try {
-    const supabase = await createClient()
-
-    const {
-      data: { user },
-    } = await supabase.auth.getUser()
-
+    const user = await getAuthUser()
     if (!user) {
       return NextResponse.json({ error: 'Unauthenticated' }, { status: 401 })
     }
 
+    const supabase = await createClient()
     const { data: carrier } = await supabase
       .from('carrier_profiles')
       .select('id')

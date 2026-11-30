@@ -1,18 +1,18 @@
 export const runtime = 'nodejs'
 
 import { NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
+import { createClient } from '@/lib/db'
+import { getAuthUser } from '@/lib/auth'
 import { uploadToS3, UploadError } from '@/lib/uploadToS3'
 import { serverError } from '@/lib/api-errors'
+import { notifyAdminIfReadyForReview } from '@/lib/notify-admin-ready'
 
 const DOCUMENT_TYPES = ['proof_of_address', 'driving_license', 'identity', 'other']
 
 export async function POST(req) {
   try {
-    const supabase = await createClient()
-    const {
-      data: { user },
-    } = await supabase.auth.getUser()
+    const user = await getAuthUser()
+  const supabase = await createClient()
     if (!user) return NextResponse.json({ error: 'Unauthenticated' }, { status: 401 })
 
     const formData = await req.formData()
@@ -48,6 +48,7 @@ export async function POST(req) {
       .single()
 
     if (error) return serverError('carriers/settings/documents', error)
+    await notifyAdminIfReadyForReview(user.id)
     return NextResponse.json({ data })
   } catch (err) {
     if (err instanceof UploadError) {

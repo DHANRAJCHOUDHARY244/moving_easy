@@ -13,6 +13,9 @@ import {
   shortAddress,
   shortJobRef,
 } from '@/lib/quotes'
+import ClientPagination from '@/components/ClientPagination'
+
+const PAGE_SIZE = 10
 
 const TABS = [
   { key: 'active', label: 'Active' },
@@ -58,6 +61,7 @@ export default function QuoteBoard({ rows }) {
   const [tab, setTab] = useState('active')
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState({ key: 'quoted', dir: 'desc' })
+  const [page, setPage] = useState(1)
 
   const counts = useMemo(
     () =>
@@ -92,7 +96,18 @@ export default function QuoteBoard({ rows }) {
     })
   }, [rows, tab, query, sort])
 
+  const totalPages = Math.max(1, Math.ceil(visible.length / PAGE_SIZE) || 1)
+  const safePage = Math.min(page, totalPages)
+  const paged = visible.slice(
+    (safePage - 1) * PAGE_SIZE,
+    safePage * PAGE_SIZE,
+  )
   const totalValue = visible.reduce((s, r) => s + r.price, 0)
+
+  function changeTab(next) {
+    setTab(next)
+    setPage(1)
+  }
 
   const toggleSort = (key) =>
     setSort((s) =>
@@ -117,7 +132,10 @@ export default function QuoteBoard({ rows }) {
           />
           <input
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value)
+              setPage(1)
+            }}
             placeholder="Filter by ref, suburb or note"
             className="w-full rounded-lg border border-gray-200 bg-white py-1.5 pl-8 pr-3 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
           />
@@ -129,7 +147,7 @@ export default function QuoteBoard({ rows }) {
         {TABS.map((t) => (
           <button
             key={t.key}
-            onClick={() => setTab(t.key)}
+            onClick={() => changeTab(t.key)}
             className={`-mb-px flex items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium transition-colors ${
               tab === t.key
                 ? 'border-teal-600 text-teal-700'
@@ -163,30 +181,86 @@ export default function QuoteBoard({ rows }) {
           )}
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
-          <table className="w-full min-w-[960px] text-sm">
-            <thead>
-              <tr className="border-b border-gray-200 bg-gray-50/60 text-left text-xs font-semibold text-gray-500">
-                <SortTh label="Job" k="job" sort={sort} onSort={toggleSort} />
-                <SortTh label="Your price" k="price" sort={sort} onSort={toggleSort} right />
-                <SortTh label="Bids" k="bids" sort={sort} onSort={toggleSort} right />
-                <SortTh label="Position" k="position" sort={sort} onSort={toggleSort} />
-                <SortTh label="Messages" k="messages" sort={sort} onSort={toggleSort} right />
-                <SortTh label="Route" k="route" sort={sort} onSort={toggleSort} />
-                <SortTh label="Quoted" k="quoted" sort={sort} onSort={toggleSort} />
-                <SortTh label="Posted" k="created" sort={sort} onSort={toggleSort} />
-                <th className="whitespace-nowrap px-3 py-2.5 font-semibold">
-                  Notes <span className="font-normal text-gray-400">(private)</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {visible.map((r) => (
-                <QuoteRow key={r.id} row={r} />
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <>
+          {/* Mobile / tablet: app-style cards */}
+          <div className="lg:hidden space-y-2.5">
+            {paged.map((r) => (
+              <QuoteCard key={r.id} row={r} />
+            ))}
+          </div>
+
+          {/* Desktop: table */}
+          <div className="hidden lg:block overflow-x-auto rounded-xl border border-gray-200 bg-white">
+            <table className="w-full min-w-[960px] text-sm">
+              <thead>
+                <tr className="border-b border-gray-200 bg-gray-50/60 text-left text-xs font-semibold text-gray-500">
+                  <SortTh label="Job" k="job" sort={sort} onSort={toggleSort} />
+                  <SortTh
+                    label="Your price"
+                    k="price"
+                    sort={sort}
+                    onSort={toggleSort}
+                    right
+                  />
+                  <SortTh
+                    label="Bids"
+                    k="bids"
+                    sort={sort}
+                    onSort={toggleSort}
+                    right
+                  />
+                  <SortTh
+                    label="Position"
+                    k="position"
+                    sort={sort}
+                    onSort={toggleSort}
+                  />
+                  <SortTh
+                    label="Messages"
+                    k="messages"
+                    sort={sort}
+                    onSort={toggleSort}
+                    right
+                  />
+                  <SortTh
+                    label="Route"
+                    k="route"
+                    sort={sort}
+                    onSort={toggleSort}
+                  />
+                  <SortTh
+                    label="Quoted"
+                    k="quoted"
+                    sort={sort}
+                    onSort={toggleSort}
+                  />
+                  <SortTh
+                    label="Posted"
+                    k="created"
+                    sort={sort}
+                    onSort={toggleSort}
+                  />
+                  <th className="whitespace-nowrap px-3 py-2.5 font-semibold">
+                    Notes{' '}
+                    <span className="font-normal text-gray-400">(private)</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {paged.map((r) => (
+                  <QuoteRow key={r.id} row={r} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <ClientPagination
+            page={safePage}
+            pageSize={PAGE_SIZE}
+            total={visible.length}
+            onPageChange={setPage}
+          />
+        </>
       )}
 
       {visible.length > 0 && (
@@ -215,6 +289,54 @@ function SortTh({ label, k, sort, onSort, right }) {
         <Icon size={12} className={active ? '' : 'opacity-50'} />
       </button>
     </th>
+  )
+}
+
+function QuoteCard({ row: r }) {
+  const href = `/dashboard/carrier/jobs/${r.jobId}`
+  return (
+    <div className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="font-mono text-[11px] text-zinc-400">
+            #{shortJobRef(r.jobId)}
+          </p>
+          <Link
+            href={href}
+            className="font-semibold text-zinc-900 hover:text-teal-700"
+          >
+            {jobTitle({ type: r.job.type })}
+          </Link>
+          <p className="mt-1 text-sm text-zinc-600 truncate">
+            {shortAddress(r.job.pickup)} → {shortAddress(r.job.delivery)}
+          </p>
+        </div>
+        <div className="text-right shrink-0">
+          <p className="font-bold text-zinc-900 tabular-nums">
+            {formatMoney(r.price)}
+          </p>
+          <p className="text-[11px] text-zinc-400">{r.bidCount} bids</p>
+        </div>
+      </div>
+
+      <div className="mt-3">
+        <PositionCell row={r} />
+      </div>
+
+      <div className="mt-3 flex items-center justify-between gap-2 text-[11px] text-zinc-400">
+        <span>
+          {r.messages.mine} msg
+          {r.messages.last
+            ? ` · last ${relativeTime(r.messages.last.at)}`
+            : ''}
+        </span>
+        <span>{relativeTime(r.quotedAt)}</span>
+      </div>
+
+      <div className="mt-3 border-t border-zinc-100 pt-2">
+        <NotesCell quoteId={r.id} initial={r.notes} />
+      </div>
+    </div>
   )
 }
 

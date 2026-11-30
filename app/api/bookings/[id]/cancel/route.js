@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
+import { createClient } from '@/lib/db'
+import { getAuthUser } from '@/lib/auth'
 import { actorFor, cancelBooking } from '@/lib/bookings'
 
 // POST /api/bookings/:id/cancel { reason, reopen }
@@ -7,10 +8,8 @@ import { actorFor, cancelBooking } from '@/lib/bookings'
 // A carrier cancelling always reopens the job for the customer.
 export async function POST(req, { params }) {
   const { id } = await params
+  const user = await getAuthUser()
   const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Unauthenticated' }, { status: 401 })
 
   const { reason, reopen } = await req.json().catch(() => ({}))

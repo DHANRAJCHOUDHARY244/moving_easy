@@ -71,6 +71,7 @@ export const ALL_JOB_CATEGORIES = JOB_CATEGORY_GROUPS.flatMap((g) =>
 // ── Tab 1: Identity ─────────────────────────────────────────────────
 export const identitySchema = z.object({
   email: z.string().email('Invalid email').optional().or(z.literal('')),
+  first_name: z.string().optional(),
   last_name: z.string().optional(),
   date_of_birth: z
     .string()

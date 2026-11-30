@@ -1,16 +1,16 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
-import { supabaseAdmin } from '@/lib/supabase/admin'
+import { createClient } from '@/lib/db'
+import { getAuthUser } from '@/lib/auth'
+import { supabaseAdmin } from '@/lib/db'
 import { trySendEmail } from '@/lib/email'
 import {
   bookingConfirmedForCustomer,
   quoteAcceptedForCarrier,
 } from '@/lib/email-templates'
 import { getUserContact } from '@/lib/users'
-import { PLATFORM_FEE_RATE } from '@/lib/quotes'
-import { notify } from '@/lib/notifications'
-
-const UUID_RE = /^[0-9a-f-]{36}$/i
+import { notify, notifyStaffAdmins } from '@/lib/notifications'
+import { isValidId } from '@/lib/plugins/serialize'
+import { getCompanySettings } from '@/lib/company-settings'
 
 // Errors raised by the accept_quote() SQL function → HTTP responses
 const RPC_ERRORS = {
@@ -19,23 +19,26 @@ const RPC_ERRORS = {
   QUOTE_NOT_FOUND: [404, 'Quote not found'],
   QUOTE_NOT_AVAILABLE: [409, 'This quote is no longer available'],
   QUOTE_EXPIRED: [409, 'This quote has expired'],
+  INSUFFICIENT_WALLET: [
+    402,
+    'This carrier no longer has enough wallet balance to cover the platform fee. Ask them to top up, or choose another quote.',
+  ],
 }
 
 export async function POST(req) {
+  const user = await getAuthUser()
   const supabase = await createClient()
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
 
   if (!user) {
     return NextResponse.json({ error: 'Unauthenticated' }, { status: 401 })
   }
 
   const { quoteId, jobId } = await req.json().catch(() => ({}))
-  if (!UUID_RE.test(quoteId ?? '') || !UUID_RE.test(jobId ?? '')) {
+  if (!isValidId(quoteId) || !isValidId(jobId)) {
     return NextResponse.json({ error: 'Invalid request' }, { status: 400 })
   }
+
+  const company = await getCompanySettings()
 
   // One transaction: lock job → check quote → accept / reject others → book →
   // charge the fee. Concurrent clicks queue on the job lock; the second one
@@ -44,7 +47,7 @@ export async function POST(req) {
     p_quote_id: quoteId,
     p_job_id: jobId,
     p_customer_id: user.id,
-    p_fee_rate: PLATFORM_FEE_RATE,
+    p_fee_rate: company.platform_fee_rate,
   })
 
   if (rpcError) {
@@ -111,6 +114,13 @@ export async function POST(req) {
       title: 'Quote accepted 🎉',
       content: `${customerName} accepted your $${Number(price).toLocaleString('en-NZ')} quote`,
       link: `/dashboard/carrier/jobs/${jobId}`,
+      jobId,
+    }),
+    notifyStaffAdmins({
+      type: 'quote_accepted',
+      title: 'Quote accepted',
+      content: `${customerName} accepted a $${Number(price).toLocaleString('en-NZ')} quote from ${carrierName}`,
+      link: `/admin/jobs/${jobId}`,
       jobId,
     }),
     carrierContact &&

@@ -1,4 +1,5 @@
-import { createClient } from '@/lib/supabase/server'
+import { createClient } from '@/lib/db'
+import { getAuthUser } from '@/lib/auth'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
@@ -12,12 +13,9 @@ import {
 } from '@/lib/quotes'
 
 export default async function QuoteDetailPage({ params }) {
+  const user = await getAuthUser()
+  if (!user) redirect('/login')
   const supabase = await createClient()
-  const {
-    data: { session },
-  } = await supabase.auth.getSession()
-  if (!session) redirect('/login')
-  const user = session.user
   const { id: jobId, quoteId } = await params
 
   const [{ data: quote }, { data: job }] = await Promise.all([

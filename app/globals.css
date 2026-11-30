@@ -16,4 +16,13 @@
   button:not(:disabled) {
     cursor: pointer;
   }
+
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+/* iOS home-indicator clearance for fixed chrome */
+.safe-area-pb {
+  padding-bottom: env(safe-area-inset-bottom);
 }

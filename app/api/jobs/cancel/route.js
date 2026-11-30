@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
-import { supabaseAdmin } from '@/lib/supabase/admin'
+import { createClient } from '@/lib/db'
+import { getAuthUser } from '@/lib/auth'
+import { supabaseAdmin } from '@/lib/db'
 import { sendEmailBatch, trySendEmail } from '@/lib/email'
 import { jobCancelledForCarrier, jobCancelledForCustomer } from '@/lib/email-templates'
 import { getUserContact } from '@/lib/users'
@@ -8,10 +9,8 @@ import { notifyMany } from '@/lib/notifications'
 import { serverError } from '@/lib/api-errors'
 
 export async function POST(req) {
+  const user = await getAuthUser()
   const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Unauthenticated' }, { status: 401 })
 
   const { jobId } = await req.json().catch(() => ({}))

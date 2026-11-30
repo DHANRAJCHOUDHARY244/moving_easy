@@ -3,6 +3,7 @@
 
 // Share of the accepted quote price deducted from the carrier's wallet.
 export const PLATFORM_FEE_RATE = 0.18
+export const MIN_WALLET_TO_QUOTE = 1
 
 export const MAX_QUOTE_MESSAGE = 2000
 
@@ -11,6 +12,64 @@ export function parsePrice(value) {
   if (value === null || value === undefined || value === '') return null
   const n = Math.round(Number(value) * 100) / 100
   return Number.isFinite(n) && n >= 1 && n < 1_000_000 ? n : null
+}
+
+/** Platform fee deducted from wallet when a quote is accepted. */
+export function platformFee(price, feeRate = PLATFORM_FEE_RATE) {
+  const p = Number(price)
+  const r = Number(feeRate)
+  if (!Number.isFinite(p) || p <= 0 || !Number.isFinite(r) || r < 0) return 0
+  return Math.round(p * r * 100) / 100
+}
+
+/**
+ * Rule A: carrier must hold enough balance to cover this quote's fee
+ * (and at least MIN_WALLET_TO_QUOTE). Returns null when OK, else details.
+ */
+export function walletCoverageError(
+  balance,
+  price,
+  feeRate = PLATFORM_FEE_RATE,
+  minWallet = MIN_WALLET_TO_QUOTE,
+) {
+  const bal = Math.round(Number(balance || 0) * 100) / 100
+  const fee = platformFee(price, feeRate)
+  const min = Math.round(Number(minWallet ?? MIN_WALLET_TO_QUOTE) * 100) / 100
+
+  if (bal < min) {
+    const shortfall = Math.round((min - bal) * 100) / 100
+    return {
+      error: `A minimum wallet balance of $${min.toFixed(2)} is required to submit quotes. Please top up your wallet.`,
+      reason: `Your balance is $${bal.toFixed(2)}. Add at least $${shortfall.toFixed(2)} to continue.`,
+      insufficientBalance: true,
+      code: 'MIN_BALANCE',
+      balance: bal,
+      fee,
+      required: min,
+      shortfall,
+      feeRate: Number(feeRate),
+      minWallet: min,
+    }
+  }
+
+  if (fee > 0 && bal < fee) {
+    const shortfall = Math.round((fee - bal) * 100) / 100
+    const pct = Math.round(Number(feeRate) * 10000) / 100
+    return {
+      error: 'Insufficient wallet balance for this quote.',
+      reason: `Platform fee (${pct}%) for a $${Number(price).toFixed(2)} quote is $${fee.toFixed(2)}. Your balance is $${bal.toFixed(2)} (short by $${shortfall.toFixed(2)}). Top up before submitting — otherwise your wallet would go negative if accepted.`,
+      insufficientBalance: true,
+      code: 'FEE_COVERAGE',
+      balance: bal,
+      fee,
+      required: fee,
+      shortfall,
+      feeRate: Number(feeRate),
+      minWallet: min,
+    }
+  }
+
+  return null
 }
 
 export const PAYMENT_TIMEFRAMES = [

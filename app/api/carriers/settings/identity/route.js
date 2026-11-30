@@ -1,18 +1,26 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
+import { cookies } from 'next/headers'
+import { createClient } from '@/lib/db'
+import { getAuthUser } from '@/lib/auth'
+import {
+  getProfileById,
+  hashPassword,
+  issueSession,
+  revokeAllSessions,
+  setAuthCookies,
+  readRememberPreference,
+} from '@/lib/auth'
 import { identitySchema } from '@/dashboard/carrier/settings/schemas'
 import { serverError } from '@/lib/api-errors'
+import { clientIp } from '@/lib/rate-limit'
 
 export async function PATCH(req) {
+  const user = await getAuthUser()
   const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Unauthenticated' }, { status: 401 })
 
   const body = await req.json()
 
-  // Validate with Zod
   const parsed = identitySchema.safeParse(body)
   if (!parsed.success) {
     const fieldErrors = parsed.error.flatten().fieldErrors
@@ -22,21 +30,38 @@ export async function PATCH(req) {
     )
   }
 
-  const { email, timezone, new_password, last_name, date_of_birth } = parsed.data
+  const {
+    email,
+    timezone,
+    new_password,
+    first_name,
+    last_name,
+    date_of_birth,
+  } = parsed.data
 
-  // Update email if changed
-  if (email && email !== user.email) {
-    const { error: emailErr } = await supabase.auth.updateUser({ email })
-    if (emailErr) return NextResponse.json({ error: emailErr.message }, { status: 500 })
+  if (email && email.trim().toLowerCase() !== user.email?.toLowerCase()) {
+    return NextResponse.json(
+      {
+        error:
+          'Email cannot be changed here. Contact support if you need to update it.',
+        code: 'EMAIL_CHANGE_BLOCKED',
+      },
+      { status: 400 },
+    )
   }
 
-  // Update password if provided
+  let passwordChanged = false
   if (new_password && new_password.length >= 8) {
-    const { error: pwErr } = await supabase.auth.updateUser({ password: new_password })
-    if (pwErr) return NextResponse.json({ error: pwErr.message }, { status: 500 })
+    const password_hash = await hashPassword(new_password)
+    const { error: pwErr } = await supabase
+      .from('profiles')
+      .update({ password_hash })
+      .eq('id', user.id)
+    if (pwErr) return serverError('carriers/settings/identity', pwErr)
+    await revokeAllSessions(user.id)
+    passwordChanged = true
   }
 
-  // Update timezone on carrier_profiles
   const { error } = await supabase
     .from('carrier_profiles')
     .update({ timezone })
@@ -44,19 +69,38 @@ export async function PATCH(req) {
 
   if (error) return serverError('carriers/settings/identity', error)
 
-  // Update last_name and date_of_birth on profiles table
-  if (last_name !== undefined || date_of_birth !== undefined) {
-    const profileUpdate = {}
-    if (last_name !== undefined) profileUpdate.last_name = last_name
-    if (date_of_birth !== undefined) profileUpdate.date_of_birth = date_of_birth
-
-    const { error: profileErr } = await supabase
-      .from('profiles')
-      .update(profileUpdate)
-      .eq('id', user.id)
-
-    if (profileErr) return serverError('carriers/settings/identity', profileErr)
+  const profileUpdate = { timezone }
+  if (first_name !== undefined) profileUpdate.first_name = first_name?.trim() || null
+  if (last_name !== undefined) profileUpdate.last_name = last_name?.trim() || null
+  if (date_of_birth !== undefined) {
+    profileUpdate.date_of_birth = date_of_birth || null
   }
 
-  return NextResponse.json({ success: true })
+  const { error: profileErr } = await supabase
+    .from('profiles')
+    .update(profileUpdate)
+    .eq('id', user.id)
+
+  if (profileErr) return serverError('carriers/settings/identity', profileErr)
+
+  // Re-issue session so password change does not leave the tab logged out
+  if (passwordChanged) {
+    const profile = await getProfileById(user.id)
+    if (profile) {
+      const cookieStore = await cookies()
+      const remember = readRememberPreference(cookieStore)
+      const { accessToken, refreshToken } = await issueSession(profile, {
+        userAgent: req.headers.get('user-agent'),
+        ip: clientIp(req),
+        remember,
+      })
+      await setAuthCookies(cookieStore, {
+        accessToken,
+        refreshToken,
+        remember,
+      })
+    }
+  }
+
+  return NextResponse.json({ success: true, passwordChanged })
 }

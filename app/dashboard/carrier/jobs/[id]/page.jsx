@@ -1,4 +1,13 @@
-import { createClient } from '@/lib/supabase/server'
+import {
+  Layers,
+  MapPin,
+  Package,
+  Route,
+  Shield,
+  Wallet,
+} from 'lucide-react'
+import { createClient } from '@/lib/db'
+import { getAuthUser } from '@/lib/auth'
 import QuoteForm from './QuoteForm'
 import ChatPanel from '@/components/ChatPanel'
 import BookingActions from '@/components/BookingActions'
@@ -7,32 +16,86 @@ import { loadChecklist } from '@/lib/carrier-profile'
 import JobBids from './JobBids'
 import MyQuotePreview from './MyQuotePreview'
 import { loadJobCompetition } from '@/lib/carrier-quotes'
-import { formatJobMoveWindow, jobTitle } from '@/lib/quotes'
+import {
+  JobBackBar,
+  JobRouteHeader,
+  MetaTile,
+  Section,
+  SidebarCard,
+  fmtDay,
+} from '@/components/jobs/JobDossier'
+import {
+  distanceKm,
+  formatJobMoveWindow,
+  formatMoney,
+  jobTitle,
+  shortAddress,
+} from '@/lib/quotes'
+import { getCompanySettings } from '@/lib/company-settings'
 
-const mask = (value) => (value ? '••••••••' : '••••••••')
-const maskPhone = (phone) =>
-  phone ? phone.slice(0, 2) + '••••••' + phone.slice(-2) : '+64 ••••••••••'
+export const dynamic = 'force-dynamic'
+
+function BookingCard({ booking }) {
+  if (booking.status === 'confirmed') {
+    return (
+      <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5">
+        <p className="text-base font-semibold text-emerald-900">
+          You&apos;re booked for this job
+        </p>
+        <p className="mt-1 mb-4 text-sm text-emerald-800/80">
+          Mark it complete once the move is done — the customer will then be
+          asked for a review.
+        </p>
+        <BookingActions bookingId={booking.id} role="carrier" />
+      </div>
+    )
+  }
+  if (booking.status === 'completed') {
+    return (
+      <div className="rounded-2xl border border-teal-200 bg-teal-50/70 p-5 text-sm text-teal-900">
+        <p className="font-semibold">Job completed</p>
+        {booking.completed_at && (
+          <p className="mt-0.5 text-xs text-teal-700">
+            Marked complete on {fmtDay(booking.completed_at)}
+          </p>
+        )}
+      </div>
+    )
+  }
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5 text-sm text-slate-700">
+      <p className="font-semibold">
+        Booking cancelled
+        {booking.cancelled_by === 'customer'
+          ? ' by the customer'
+          : booking.cancelled_by === 'admin'
+            ? ' by Moving Easy support'
+            : ' by you'}
+        {booking.cancelled_at && ` on ${fmtDay(booking.cancelled_at)}`}
+      </p>
+      {booking.cancellation_reason && (
+        <p className="mt-0.5 text-xs text-slate-500">
+          Reason: {booking.cancellation_reason}
+        </p>
+      )}
+    </div>
+  )
+}
 
 export default async function CarrierJobDetailPage({ params }) {
-  const supabase = await createClient()
   const { id } = await params
+  const user = await getAuthUser()
 
-  const {
-    data: { session },
-  } = await supabase.auth.getSession()
-
-  // Optional auth protection
-  if (!session) {
+  if (!user) {
     return (
-      <p className="text-center py-20 text-gray-400">
+      <p className="py-20 text-center text-slate-400">
         Please login to view this page.
       </p>
     )
   }
 
-  const user = session.user
+  const supabase = await createClient()
 
-  // Fetch carrier wallet balance + status
   const { data: carrier } = await supabase
     .from('carrier_profiles')
     .select('wallet_balance, application_status')
@@ -41,19 +104,17 @@ export default async function CarrierJobDetailPage({ params }) {
 
   const checklist = await loadChecklist(user.id)
 
-  // Pending/rejected carriers cannot quote — show gate instead
   if (carrier?.application_status !== 'active') {
     return (
-      <div className="max-w-lg mx-auto px-4 py-24 text-center">
-        <div className="text-5xl mb-6">⏳</div>
-        <h1 className="text-2xl font-bold mb-3">
+      <div className="mx-auto max-w-lg px-4 py-24 text-center">
+        <h1 className="mb-3 text-2xl font-bold">
           {carrier?.application_status === 'pending'
             ? 'Application under review'
             : 'Account not active'}
         </h1>
-        <p className="text-gray-500">
+        <p className="text-slate-500">
           {carrier?.application_status === 'pending'
-            ? "Your carrier application is pending approval. You'll be able to quote on jobs once an admin reviews and approves your profile. This typically takes less than 24 hours."
+            ? "Your carrier application is pending approval. You'll be able to quote on jobs once an admin reviews and approves your profile."
             : 'Your carrier account is not currently active. Please contact support if you believe this is an error.'}
         </p>
         {carrier?.application_status === 'pending' && (
@@ -83,7 +144,6 @@ export default async function CarrierJobDetailPage({ params }) {
     .eq('id', id)
     .single()
 
-  // Check if carrier already quoted
   const { data: existingQuote } = await supabase
     .from('quotes')
     .select('*')
@@ -91,10 +151,8 @@ export default async function CarrierJobDetailPage({ params }) {
     .eq('carrier_id', user.id)
     .maybeSingle()
 
-  // A withdrawn quote counts as "not quoted" — the carrier can quote again.
   const liveQuote = existingQuote?.status === 'withdrawn' ? null : existingQuote
 
-  // Fetch conversation — available as soon as this carrier has quoted
   let conversationId = null
   if (existingQuote) {
     const { data: conv } = await supabase
@@ -107,20 +165,23 @@ export default async function CarrierJobDetailPage({ params }) {
   }
 
   if (!job) {
-    return <p className="text-center py-20 text-gray-400">Job not found.</p>
+    return <p className="py-20 text-center text-slate-400">Job not found.</p>
   }
 
   const photos = job.job_photos || []
+  const items = job.job_items || []
+  const km = distanceKm(job)
+  const company = await getCompanySettings()
 
-  // Bids board + "my quote" preview, once this carrier has a live quote
   let competition = null
   let preview = null
   let myBooking = null
   if (liveQuote) {
-    // This carrier's latest booking on the job, if their quote was ever accepted
     const { data: booking } = await supabase
       .from('bookings')
-      .select('id, status, completed_at, cancelled_at, cancelled_by, cancellation_reason')
+      .select(
+        'id, status, completed_at, cancelled_at, cancelled_by, cancellation_reason',
+      )
       .eq('job_id', id)
       .eq('carrier_id', user.id)
       .order('created_at', { ascending: false })
@@ -149,228 +210,259 @@ export default async function CarrierJobDetailPage({ params }) {
       insurance: insurance ?? [],
       lowestOther: others.length ? Math.min(...others) : null,
       canAmend:
-        liveQuote.status === 'pending' && ['open', 'quoted'].includes(job.status),
+        liveQuote.status === 'pending' &&
+        ['open', 'quoted'].includes(job.status),
     }
   }
 
-  function getShortAddress(address) {
-    if (!address) return ''
-
-    const parts = address
-      .split(',')
-      .map((part) => part.trim())
-      .filter(Boolean)
-
-    if (parts.length >= 2) {
-      return `${parts[parts.length - 2]}, ${parts[parts.length - 1]}`
-    }
-
-    return address
-  }
+  const canQuote = ['open', 'quoted'].includes(job.status) && !liveQuote
+  const lostToOther =
+    ['booked', 'completed'].includes(job.status) &&
+    liveQuote?.status !== 'accepted'
 
   return (
-    <div className="max-w-3xl">
-      <h1 className="mb-4 text-xl font-bold text-gray-900">{jobTitle(job)}</h1>
+    <div>
+      <JobBackBar
+        href="/dashboard/carrier/jobs"
+        label="Available jobs"
+        statusKey={job.status}
+        right={
+          <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-500">
+            {jobTitle(job)}
+          </span>
+        }
+      />
 
-      {myBooking && <BookingCard booking={myBooking} />}
+      <JobRouteHeader
+        job={job}
+        km={km}
+        accentLabel={liveQuote ? 'Your bid' : null}
+        accentValue={liveQuote ? Number(liveQuote.price) : null}
+      />
 
-      {liveQuote && competition && (
-        <JobBids title="Quotes on this job" bids={competition.bids}>
-          <MyQuotePreview quote={liveQuote} job={job} {...preview} />
-        </JobBids>
+      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <MetaTile icon={Layers} label="Job type" value={jobTitle(job)} />
+        <MetaTile
+          icon={Package}
+          label="Items"
+          value={`${items.length} listed`}
+        />
+        <MetaTile
+          icon={Route}
+          label="Distance"
+          value={km != null ? `~${km} km` : 'Approx. TBD'}
+        />
+        <MetaTile
+          icon={MapPin}
+          label="Access"
+          value={
+            [
+              job.pickup_floor && `Pick-up: ${job.pickup_floor}`,
+              job.delivery_floor && `Drop-off: ${job.delivery_floor}`,
+            ]
+              .filter(Boolean)
+              .join(' · ') || 'Not specified'
+          }
+        />
+      </div>
+
+      {myBooking && (
+        <div className="mb-5">
+          <BookingCard booking={myBooking} />
+        </div>
       )}
 
-      <div className="bg-white rounded-xl border border-gray-200 p-6 mb-6">
-        <span className="inline-block bg-teal-50 text-teal-700 text-xs font-semibold px-3 py-1 rounded-full mb-4 capitalize">
-          {job.type.replace('_', ' ')}
-        </span>
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="min-w-0 space-y-5">
+          {liveQuote && competition && (
+            <Section
+              eyebrow="Competition"
+              title="Quotes on this job"
+              action={
+                <span className="text-xs text-slate-400">
+                  {competition.bids.length} bid
+                  {competition.bids.length === 1 ? '' : 's'}
+                </span>
+              }
+            >
+              <JobBids
+                title=""
+                hideHeader
+                bids={competition.bids}
+                defaultOpen
+              >
+                <MyQuotePreview quote={liveQuote} job={job} {...preview} />
+              </JobBids>
+            </Section>
+          )}
 
-        {/* Addresses */}
-        <div className="space-y-4 mb-6">
-          <div className="flex items-start gap-3">
-            <div className="h-6 w-6 rounded-full bg-green-100 text-green-700 flex items-center justify-center text-xs font-bold shrink-0">
-              A
-            </div>
+          <Section eyebrow="Load" title="What&apos;s moving">
+            {items.length > 0 ? (
+              <ul className="divide-y divide-slate-100">
+                {items.map((item) => (
+                  <li
+                    key={item.id}
+                    className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-slate-800">
+                        {item.name}
+                      </p>
+                      <p className="text-xs text-slate-400">
+                        {[
+                          item.quantity && `${item.quantity}×`,
+                          item.weight_kg && `${item.weight_kg} kg`,
+                          item.length_cm &&
+                            `${item.length_cm}×${item.width_cm || '—'}×${item.height_cm || '—'} cm`,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </p>
+                    </div>
+                    <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-slate-600">
+                      ×{item.quantity || 1}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-slate-500">No item list provided.</p>
+            )}
 
-            <div>
-              <p className="text-xs text-gray-400 mb-1">Pickup</p>
+            {job.description && (
+              <div className="mt-4 rounded-xl border border-slate-100 bg-slate-50 px-4 py-3">
+                <p className="mb-1 text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                  Customer notes
+                </p>
+                <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
+                  {job.description}
+                </p>
+              </div>
+            )}
+          </Section>
 
-              <p className="text-sm font-medium text-gray-800">
-                {getShortAddress(job.pickup_address)}
+          {photos.length > 0 && (
+            <Section eyebrow="Visuals" title="Job photos">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {photos.map((photo) => (
+                  <a
+                    key={photo.id}
+                    href={photo.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="group relative aspect-[4/3] overflow-hidden rounded-xl border border-slate-200 bg-slate-100"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={photo.url}
+                      alt="Job"
+                      className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
+                    />
+                  </a>
+                ))}
+              </div>
+            </Section>
+          )}
+
+          {['open', 'quoted'].includes(job.status) && (
+            <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              <Shield size={16} className="mt-0.5 shrink-0 text-amber-700" />
+              <p>
+                Customer contact details stay private until your quote is
+                accepted.
               </p>
             </div>
-          </div>
-
-          <div className="flex items-start gap-3">
-            <div className="h-6 w-6 rounded-full bg-red-100 text-red-700 flex items-center justify-center text-xs font-bold shrink-0">
-              B
-            </div>
-
-            <div>
-              <p className="text-xs text-gray-400 mb-1">Delivery</p>
-
-              <p className="text-sm font-medium text-gray-800">
-                {getShortAddress(job.delivery_address)}
-              </p>
-            </div>
-          </div>
+          )}
         </div>
 
-        {/* Move date */}
-        <div className="mb-6">
-          <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-1">
-            Move Date
-          </p>
+        <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
+          <SidebarCard
+            eyebrow="Your move"
+            title={`${shortAddress(job.pickup_address)} → ${shortAddress(job.delivery_address)}`}
+            subtitle={formatJobMoveWindow(job)}
+          >
+            <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3.5 py-2.5 text-sm">
+              <span className="inline-flex items-center gap-2 text-slate-500">
+                <Wallet size={14} />
+                Wallet
+              </span>
+              <span className="font-semibold tabular-nums text-slate-800">
+                {formatMoney(walletBalance)}
+              </span>
+            </div>
 
-          <p className="text-sm text-gray-700">{formatJobMoveWindow(job)}</p>
-        </div>
-
-        {/* Items */}
-        {job.job_items?.length > 0 && (
-          <div className="mb-6">
-            <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-2">
-              Items
-            </p>
-
-            <div className="space-y-2">
-              {job.job_items.map((item) => (
-                <div
-                  key={item.id}
-                  className="flex items-center gap-2 text-sm text-gray-700"
-                >
-                  <span className="text-gray-400">{item.quantity}x</span>
-
-                  <span>{item.name}</span>
-
-                  {item.weight_kg && (
-                    <span className="text-gray-400">· {item.weight_kg} kg</span>
-                  )}
+            {lostToOther ? (
+              <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-500">
+                This job has already been booked with another carrier.
+              </div>
+            ) : canQuote ? (
+              <>
+                {existingQuote?.status === 'withdrawn' && (
+                  <p className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-xs text-slate-600">
+                    You withdrew your {formatMoney(existingQuote.price)} quote.
+                    Submit a new one below if you&apos;d still like this job.
+                  </p>
+                )}
+                {checklist.complete ? (
+                  <QuoteForm
+                    jobId={job.id}
+                    existingQuote={null}
+                    walletBalance={walletBalance}
+                    feeRate={company.platform_fee_rate}
+                    minWallet={company.min_wallet_to_quote}
+                    compact
+                  />
+                ) : (
+                  <ProfileChecklist
+                    checklist={checklist}
+                    title="Complete your profile to quote"
+                  />
+                )}
+              </>
+            ) : liveQuote ? (
+              <div className="space-y-3">
+                <div>
+                  <p className="text-xs text-slate-400">Your quote</p>
+                  <p className="text-2xl font-bold tracking-tight text-slate-900">
+                    {formatMoney(liveQuote.price)}
+                  </p>
+                  <p className="mt-1 text-xs capitalize text-slate-500">
+                    Status: {liveQuote.status}
+                  </p>
                 </div>
-              ))}
-            </div>
-          </div>
-        )}
+                {liveQuote.message && (
+                  <p className="rounded-xl bg-slate-50 px-3.5 py-3 text-sm text-slate-600">
+                    {liveQuote.message}
+                  </p>
+                )}
+                <p className="text-xs text-slate-400">
+                  Expand your bid in the list to amend details.
+                </p>
+              </div>
+            ) : null}
+          </SidebarCard>
 
-        {/* Photos */}
-        {photos.length > 0 && (
-          <div className="mb-6">
-            <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-3">
-              Photos
-            </p>
-
-            <div className="grid grid-cols-3 gap-3">
-              {photos.map((photo) => (
-                <img
-                  key={photo.id}
-                  src={photo.url}
-                  alt="Job"
-                  className="w-full aspect-square object-cover rounded-lg border"
+          {conversationId && (
+            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+              <div className="border-b border-slate-100 px-5 py-3">
+                <p className="text-[11px] font-medium uppercase tracking-wider text-teal-700">
+                  Messages
+                </p>
+                <p className="text-sm font-semibold text-slate-800">
+                  Chat with customer
+                </p>
+              </div>
+              <div className="p-3">
+                <ChatPanel
+                  conversationId={conversationId}
+                  currentUserId={user.id}
+                  compact
                 />
-              ))}
+              </div>
             </div>
-          </div>
-        )}
-
-        {/* Description */}
-        {job.description && (
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-1">
-              Notes
-            </p>
-
-            <p className="text-sm text-gray-600 leading-relaxed">
-              {job.description}
-            </p>
-          </div>
-        )}
-      </div>
-
-      {['open', 'quoted'].includes(job.status) && (
-        <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 mb-4 text-sm text-amber-800 flex items-center gap-2">
-          🔒 Customer contact details will be revealed once your quote is
-          accepted.
-        </div>
-      )}
-
-      {['booked', 'completed'].includes(job.status) && liveQuote?.status !== 'accepted' ? (
-        <div className="bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm text-gray-500">
-          This job has already been booked with another carrier.
-        </div>
-      ) : ['open', 'quoted'].includes(job.status) && !liveQuote ? (
-        <>
-          {existingQuote?.status === 'withdrawn' && (
-            <p className="mb-3 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-600">
-              You withdrew your {`$${existingQuote.price}`} quote. Submit a new one below
-              if you&apos;d still like this job.
-            </p>
           )}
-          {checklist.complete ? (
-            <QuoteForm
-              jobId={job.id}
-              existingQuote={null}
-              walletBalance={walletBalance}
-            />
-          ) : (
-            <ProfileChecklist
-              checklist={checklist}
-              title="Complete your profile to quote on this job"
-            />
-          )}
-        </>
-      ) : null}
-
-      {conversationId && (
-        <div className="mt-6">
-          <ChatPanel
-            conversationId={conversationId}
-            currentUserId={user.id}
-          />
-        </div>
-      )}
-    </div>
-  )
-}
-
-const fmtDay = (d) =>
-  new Date(d).toLocaleDateString('en-NZ', { day: 'numeric', month: 'short', year: 'numeric' })
-
-// The carrier's own booking on this job: actions while confirmed, outcome after.
-function BookingCard({ booking }) {
-  if (booking.status === 'confirmed') {
-    return (
-      <div className="mb-6 rounded-xl border border-green-200 bg-green-50 p-4">
-        <p className="text-sm font-semibold text-green-800">You&apos;re booked for this job</p>
-        <p className="mt-0.5 mb-3 text-xs text-green-700">
-          Mark it complete once the move is done — the customer will then be asked for a review.
-        </p>
-        <BookingActions bookingId={booking.id} role="carrier" />
+        </aside>
       </div>
-    )
-  }
-  if (booking.status === 'completed') {
-    return (
-      <div className="mb-6 rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm text-teal-900">
-        <p className="font-semibold">✓ Job completed</p>
-        {booking.completed_at && (
-          <p className="mt-0.5 text-xs text-teal-700">Marked complete on {fmtDay(booking.completed_at)}</p>
-        )}
-      </div>
-    )
-  }
-  return (
-    <div className="mb-6 rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm text-gray-700">
-      <p className="font-semibold">
-        Booking cancelled
-        {booking.cancelled_by === 'customer'
-          ? ' by the customer'
-          : booking.cancelled_by === 'admin'
-            ? ' by Moving Easy support'
-            : ' by you'}
-        {booking.cancelled_at && ` on ${fmtDay(booking.cancelled_at)}`}
-      </p>
-      {booking.cancellation_reason && (
-        <p className="mt-0.5 text-xs text-gray-500">Reason: {booking.cancellation_reason}</p>
-      )}
     </div>
   )
 }

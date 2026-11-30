@@ -16,7 +16,7 @@ export default function AcceptQuoteButton({ quoteId, jobId, variant = 'default' 
     })
     const data = await res.json()
     if (data.error) {
-      alert(data.error)
+      toast.error(data.error, { duration: 7000 })
       setLoading(false)
       return
     }

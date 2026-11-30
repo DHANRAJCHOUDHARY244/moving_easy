@@ -1,0 +1,171 @@
+'use client'
+
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
+import { useRouter } from 'next/navigation'
+import { toast } from 'sonner'
+import { connectSocket, disconnectSocket, getSocket } from '@/lib/socket-client'
+import { playNotificationSound } from '@/lib/notification-sound'
+import { refreshSession } from '@/lib/auth-client'
+
+const RealtimeContext = createContext(null)
+
+const REFRESH_DEBOUNCE_MS = 800
+
+export function useRealtime() {
+  const ctx = useContext(RealtimeContext)
+  if (!ctx) {
+    return {
+      connected: false,
+      lastEventAt: null,
+      onNotification: () => () => {},
+    }
+  }
+  return ctx
+}
+
+export default function RealtimeProvider({ enabled = false, children }) {
+  const router = useRouter()
+  const [connected, setConnected] = useState(false)
+  const [lastEventAt, setLastEventAt] = useState(null)
+  const listenersRef = useRef(new Set())
+  const refreshTimerRef = useRef(null)
+  const lastRefreshRef = useRef(0)
+
+  const scheduleRefresh = useCallback(
+    (reason) => {
+      if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current)
+      refreshTimerRef.current = setTimeout(() => {
+        const now = Date.now()
+        if (now - lastRefreshRef.current < 500) return
+        lastRefreshRef.current = now
+        router.refresh()
+        if (process.env.NODE_ENV === 'development') {
+          console.debug('[realtime] router.refresh', reason)
+        }
+      }, REFRESH_DEBOUNCE_MS)
+    },
+    [router],
+  )
+
+  const onNotification = useCallback((handler) => {
+    listenersRef.current.add(handler)
+    return () => listenersRef.current.delete(handler)
+  }, [])
+
+  useEffect(() => {
+    if (!enabled) {
+      disconnectSocket()
+      setConnected(false)
+      return
+    }
+
+    const s = connectSocket()
+    if (!s) return
+
+    const onConnect = () => setConnected(true)
+    const onDisconnect = () => setConnected(false)
+    const onConnectError = async (err) => {
+      setConnected(false)
+      // Access cookie may have expired — silent refresh then rebind
+      if (String(err?.message || '').includes('unauthorized')) {
+        try {
+          await refreshSession()
+          s.emit('auth:rebind')
+          s.connect()
+        } catch {
+          // stay disconnected until next navigation/login
+        }
+      }
+    }
+
+    const onNotificationEvent = (payload) => {
+      setLastEventAt(Date.now())
+      for (const fn of listenersRef.current) {
+        try {
+          fn(payload)
+        } catch {
+          // ignore listener errors
+        }
+      }
+    }
+
+    const onRefresh = (payload) => {
+      setLastEventAt(Date.now())
+      scheduleRefresh(payload?.reason || 'refresh')
+    }
+
+    const onForceLogout = async () => {
+      try {
+        await fetch('/api/auth/logout', { method: 'POST' })
+      } catch {
+        /* ignore */
+      }
+      window.location.href = '/login?reason=session'
+    }
+
+    s.on('connect', onConnect)
+    s.on('disconnect', onDisconnect)
+    s.on('connect_error', onConnectError)
+    s.on('notification', onNotificationEvent)
+    s.on('refresh', onRefresh)
+    s.on('session:invalidate', onForceLogout)
+
+    if (s.connected) setConnected(true)
+
+    // Re-auth after tab focus / silent refresh cycle
+    const onVisible = () => {
+      const sock = getSocket()
+      if (!sock) return
+      if (!sock.connected) sock.connect()
+      else sock.emit('auth:rebind')
+    }
+    const onVisChange = () => {
+      if (document.visibilityState === 'visible') onVisible()
+    }
+    document.addEventListener('visibilitychange', onVisChange)
+
+    return () => {
+      s.off('connect', onConnect)
+      s.off('disconnect', onDisconnect)
+      s.off('connect_error', onConnectError)
+      s.off('notification', onNotificationEvent)
+      s.off('refresh', onRefresh)
+      s.off('session:invalidate', onForceLogout)
+      document.removeEventListener('visibilitychange', onVisChange)
+      if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current)
+      disconnectSocket()
+      setConnected(false)
+    }
+  }, [enabled, scheduleRefresh])
+
+  const value = useMemo(
+    () => ({
+      connected,
+      lastEventAt,
+      onNotification,
+      scheduleRefresh,
+    }),
+    [connected, lastEventAt, onNotification, scheduleRefresh],
+  )
+
+  return (
+    <RealtimeContext.Provider value={value}>{children}</RealtimeContext.Provider>
+  )
+}
+
+/** Optional toast helper used by NotificationProvider */
+export function announceNotification(data) {
+  if (!data?.id) return
+  playNotificationSound()
+  toast(data.title || 'New notification', {
+    description: data.content || undefined,
+  })
+}

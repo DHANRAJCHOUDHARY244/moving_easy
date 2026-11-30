@@ -1,7 +1,8 @@
-import { createClient } from '@/lib/supabase/server'
+import { createClient } from '@/lib/db'
 import Link from 'next/link'
 import Image from 'next/image'
 import ExpandableDescription from './ExpandableDescription'
+import CarrierReviewsList from './CarrierReviewsList'
 
 export default async function CarrierProfilePage({ params }) {
   const supabase = await createClient()
@@ -15,7 +16,9 @@ export default async function CarrierProfilePage({ params }) {
     supabase.from('carrier_profiles').select('*').eq('id', id).single(),
     supabase
       .from('reviews')
-      .select('*, jobs(type, pickup_address, delivery_address)', { count: 'exact' })
+      .select('*, jobs(type, pickup_address, delivery_address)', {
+        count: 'exact',
+      })
       .eq('carrier_id', id)
       .order('created_at', { ascending: false }),
     supabase
@@ -26,287 +29,227 @@ export default async function CarrierProfilePage({ params }) {
   ])
 
   if (!carrier) {
-    return <p className="text-center py-24 text-gray-400">Carrier not found.</p>
+    return (
+      <p className="px-4 py-16 text-center text-sm text-zinc-400">
+        Carrier not found.
+      </p>
+    )
   }
 
-  const avgRating =
-    reviews?.length
-      ? (reviews.reduce((s, r) => s + r.rating, 0) / reviews.length).toFixed(1)
-      : null
+  const avgRating = reviews?.length
+    ? (reviews.reduce((s, r) => s + r.rating, 0) / reviews.length).toFixed(1)
+    : null
 
-  const displayedReviews = reviews?.slice(0, 3) ?? []
   const paymentMethods = carrier.payment_methods ?? []
   const serviceCategories = carrier.service_categories ?? []
   const carrierPhotos = carrier.photos ?? []
+  const verified = carrier.application_status === 'active'
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-12">
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-8 items-start">
-        {/* ── Left column ── */}
-        <div>
-          {/* Hero image */}
-          {carrierPhotos[0] && (
-            <div className="relative w-full aspect-video rounded-2xl overflow-hidden mb-6 bg-gray-100">
-              <Image
-                src={carrierPhotos[0]}
-                alt={carrier.public_name}
-                fill
-                className="object-cover"
-                sizes="(max-width: 1024px) 100vw, 60vw"
-              />
-            </div>
-          )}
+    <div className="mx-auto max-w-5xl px-3 pb-28 pt-4 sm:px-4 sm:pb-10 sm:pt-8">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-[1fr_280px] lg:gap-5 lg:items-start">
+        {/* Main column */}
+        <div className="space-y-3">
+          {/* Hero + identity card */}
+          <section className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+            {carrierPhotos[0] ? (
+              <div className="relative aspect-[16/9] max-h-48 w-full bg-zinc-100 sm:max-h-56 sm:aspect-video">
+                <Image
+                  src={carrierPhotos[0]}
+                  alt={carrier.public_name}
+                  fill
+                  className="object-cover"
+                  sizes="(max-width: 1024px) 100vw, 60vw"
+                  priority
+                />
+              </div>
+            ) : null}
 
-          {/* Photo gallery */}
-          {carrierPhotos.length > 1 && (
-            <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 mb-6">
-              {carrierPhotos.slice(1).map((photo, i) => (
-                <div
-                  key={i}
-                  className="relative aspect-square rounded-lg overflow-hidden bg-gray-100"
-                >
-                  <Image
-                    src={photo}
-                    alt={`${carrier.public_name} photo ${i + 2}`}
-                    fill
-                    className="object-cover"
-                    sizes="(max-width: 640px) 33vw, 25vw"
-                  />
+            {carrierPhotos.length > 1 ? (
+              <div className="flex gap-1.5 overflow-x-auto px-3 pt-2 scrollbar-hide">
+                {carrierPhotos.slice(1, 7).map((photo, i) => (
+                  <div
+                    key={i}
+                    className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-zinc-100 sm:h-16 sm:w-16"
+                  >
+                    <Image
+                      src={photo}
+                      alt={`${carrier.public_name} ${i + 2}`}
+                      fill
+                      className="object-cover"
+                      sizes="64px"
+                    />
+                  </div>
+                ))}
+              </div>
+            ) : null}
+
+            <div className="p-3.5 sm:p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h1 className="truncate text-xl font-black text-zinc-900 sm:text-2xl">
+                    {carrier.public_name}
+                  </h1>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                    {verified ? (
+                      <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-teal-700">
+                        ✓ Verified
+                      </span>
+                    ) : null}
+                    {carrier.city ? (
+                      <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-600">
+                        {carrier.city}
+                      </span>
+                    ) : null}
+                  </div>
                 </div>
-              ))}
+                {avgRating ? (
+                  <div className="shrink-0 rounded-xl bg-zinc-900 px-3 py-2 text-center text-white">
+                    <p className="text-xl font-black leading-none">{avgRating}</p>
+                    <p className="mt-0.5 text-[10px] text-zinc-300">/10</p>
+                  </div>
+                ) : null}
+              </div>
+
+              {/* Compact stats row */}
+              <div className="mt-3 grid grid-cols-3 gap-2">
+                <div className="rounded-xl bg-zinc-50 px-2.5 py-2 text-center">
+                  <p className="text-sm font-bold tabular-nums text-zinc-900">
+                    {avgRating || '—'}
+                  </p>
+                  <p className="text-[10px] text-zinc-500">Rating</p>
+                </div>
+                <div className="rounded-xl bg-zinc-50 px-2.5 py-2 text-center">
+                  <p className="text-sm font-bold tabular-nums text-zinc-900">
+                    {reviewCount ?? 0}
+                  </p>
+                  <p className="text-[10px] text-zinc-500">Reviews</p>
+                </div>
+                <div className="rounded-xl bg-zinc-50 px-2.5 py-2 text-center">
+                  <p className="text-sm font-bold tabular-nums text-zinc-900">
+                    {Number(totalJobs ?? 0).toLocaleString('en-NZ')}
+                  </p>
+                  <p className="text-[10px] text-zinc-500">Jobs done</p>
+                </div>
+              </div>
             </div>
-          )}
+          </section>
 
-          {/* Header */}
-          <h1 className="text-3xl font-black text-gray-900 mb-1">
-            {carrier.public_name}
-          </h1>
-          {carrier.application_status === 'active' && (
-            <p className="text-sm text-gray-400 mb-5">
-              <span className="text-blue-500 font-bold">✓</span> Quality and
-              service verified
-            </p>
-          )}
-
-          {/* Feature list */}
-          <div className="space-y-3 mb-6">
-            {avgRating && (
-              <div className="flex items-start gap-3">
-                <span className="text-base shrink-0 mt-0.5">⭐</span>
-                <p className="text-sm text-gray-700">
-                  <span className="font-semibold">
-                    Rated {avgRating} out of 10
-                  </span>
-                  {' — '}based on {reviewCount} reviews
-                </p>
-              </div>
-            )}
-            {(totalJobs ?? 0) > 0 && (
-              <div className="flex items-start gap-3">
-                <span className="text-base shrink-0 mt-0.5">✅</span>
-                <p className="text-sm text-gray-700">
-                  <span className="font-semibold">
-                    {Number(totalJobs).toLocaleString('en-NZ')} jobs completed
-                  </span>{' '}
-                  across New Zealand
-                </p>
-              </div>
-            )}
-            {carrier.city && (
-              <div className="flex items-start gap-3">
-                <span className="text-base shrink-0 mt-0.5">📍</span>
-                <p className="text-sm text-gray-700">
-                  Based in{' '}
-                  <span className="font-semibold">{carrier.city}</span>
-                </p>
-              </div>
-            )}
-            {carrier.application_status === 'active' && (
-              <div className="flex items-start gap-3">
-                <span className="text-base shrink-0 mt-0.5">🏆</span>
-                <p className="text-sm font-semibold text-gray-700">
-                  Verified carrier
-                </p>
-              </div>
-            )}
-          </div>
-
-          <div className="border-t border-gray-100 mb-6" />
-
-          {/* Description card */}
-          {carrier.profile_description && (
-            <>
+          {/* About */}
+          {carrier.profile_description ? (
+            <section className="rounded-2xl border border-zinc-200 bg-white p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] sm:p-4">
+              <h2 className="mb-2 text-sm font-bold text-zinc-900">About</h2>
               <ExpandableDescription
                 name={carrier.public_name}
                 description={carrier.profile_description}
+                compact
               />
-              <div className="border-t border-gray-100 my-6" />
-            </>
-          )}
+            </section>
+          ) : null}
 
-          {/* Who you'll be booking */}
-          <div className="mb-6">
-            <h3 className="text-base font-bold text-gray-900 mb-2">
-              Who you&apos;ll be booking
-            </h3>
-            <p className="text-sm text-gray-500 leading-relaxed">
-              {carrier.profile_description ??
-                `${carrier.public_name} provides professional moving services across New Zealand with a customer-focused approach and competitive pricing.`}
-            </p>
-          </div>
-
-          <div className="border-t border-gray-100 mb-6" />
-
-          {/* Payment methods */}
-          {paymentMethods.length > 0 && (
-            <>
-              <div className="mb-6">
-                <h3 className="text-base font-bold text-gray-900 mb-2">
-                  Payment methods
-                </h3>
-                <p className="text-sm text-gray-600">
-                  {paymentMethods.join(' • ')}
-                </p>
-              </div>
-              <div className="border-t border-gray-100 mb-6" />
-            </>
-          )}
-
-          {/* Service categories */}
-          {serviceCategories.length > 0 && (
-            <>
-              <div className="mb-6">
-                <h3 className="text-base font-bold text-gray-900 mb-3">
-                  Services offered
-                </h3>
-                <div className="flex flex-wrap gap-2">
-                  {serviceCategories.map((cat) => (
-                    <span
-                      key={cat}
-                      className="bg-gray-100 text-gray-700 text-xs font-semibold px-3 py-1.5 rounded-full capitalize"
-                    >
-                      {cat.replace(/_/g, ' ')}
-                    </span>
-                  ))}
+          {/* Services + payment — one compact card */}
+          {(serviceCategories.length > 0 || paymentMethods.length > 0) && (
+            <section className="rounded-2xl border border-zinc-200 bg-white p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] sm:p-4">
+              {serviceCategories.length > 0 ? (
+                <div className={paymentMethods.length ? 'mb-3' : ''}>
+                  <h2 className="mb-2 text-sm font-bold text-zinc-900">
+                    Services
+                  </h2>
+                  <div className="flex flex-wrap gap-1.5">
+                    {serviceCategories.map((cat) => (
+                      <span
+                        key={cat}
+                        className="rounded-lg bg-zinc-100 px-2.5 py-1 text-[11px] font-semibold capitalize text-zinc-700"
+                      >
+                        {cat.replace(/_/g, ' ')}
+                      </span>
+                    ))}
+                  </div>
                 </div>
-              </div>
-              <div className="border-t border-gray-100 mb-6" />
-            </>
+              ) : null}
+              {paymentMethods.length > 0 ? (
+                <div>
+                  <h2 className="mb-1.5 text-sm font-bold text-zinc-900">
+                    Payment
+                  </h2>
+                  <p className="text-xs leading-relaxed text-zinc-600">
+                    {paymentMethods.join(' · ')}
+                  </p>
+                </div>
+              ) : null}
+            </section>
           )}
 
           {/* Reviews */}
-          <div>
-            <h3 className="text-base font-bold text-gray-900 mb-4">
-              Reviews{reviewCount ? ` (${reviewCount})` : ''}
-            </h3>
-            {!displayedReviews.length ? (
-              <p className="text-sm text-gray-400">No reviews yet.</p>
-            ) : (
-              <div className="space-y-5">
-                {displayedReviews.map((r, i) => {
-                  const pickupCity = r.jobs?.pickup_address
-                    ?.split(',')[0]
-                    ?.trim()
-                  const deliveryCity = r.jobs?.delivery_address
-                    ?.split(',')[0]
-                    ?.trim()
-                  const route =
-                    pickupCity && deliveryCity
-                      ? `${pickupCity} → ${deliveryCity}`
-                      : null
-                  const reviewDate = new Date(r.created_at).toLocaleDateString(
-                    'en-NZ',
-                    { day: 'numeric', month: 'long', year: 'numeric' },
-                  )
-
-                  return (
-                    <div
-                      key={i}
-                      className="border-b border-gray-100 pb-5 last:border-b-0"
-                    >
-                      <div className="flex items-center gap-3 mb-2">
-                        <span className="w-10 h-10 bg-gray-900 text-white rounded-lg font-black text-lg flex items-center justify-center shrink-0">
-                          {r.rating}
-                        </span>
-                        <div>
-                          {route && (
-                            <p className="text-xs text-gray-500 font-medium">
-                              {route}
-                            </p>
-                          )}
-                          <p className="text-xs text-gray-400">{reviewDate}</p>
-                        </div>
-                      </div>
-                      {r.comment && (
-                        <div className="flex gap-2 mt-2">
-                          <span className="text-3xl text-gray-200 font-black leading-none select-none">
-                            &ldquo;&ldquo;
-                          </span>
-                          <p className="text-sm text-gray-600 italic leading-relaxed">
-                            {r.comment}
-                          </p>
-                        </div>
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
-            )}
-            {(reviewCount ?? 0) > 3 && (
-              <p className="text-sm text-gray-400 mt-4">
-                Showing 3 of {reviewCount} reviews
-              </p>
-            )}
-          </div>
+          <section className="rounded-2xl border border-zinc-200 bg-white p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] sm:p-4">
+            <h2 className="mb-3 text-sm font-bold text-zinc-900">
+              Reviews{reviewCount ? ` · ${reviewCount}` : ''}
+            </h2>
+            <CarrierReviewsList reviews={reviews ?? []} />
+          </section>
         </div>
 
-        {/* ── Right sticky column ── */}
-        <div className="sticky top-6 self-start">
-          <div className="border border-gray-200 rounded-2xl p-6 bg-white shadow-sm">
+        {/* Desktop sidebar */}
+        <aside className="hidden lg:block">
+          <div className="sticky top-24 rounded-2xl border border-zinc-200 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
             {avgRating ? (
-              <>
-                <p className="text-6xl font-black text-gray-900 leading-none">
+              <div className="mb-3 flex items-end gap-2">
+                <p className="text-4xl font-black leading-none text-zinc-900">
                   {avgRating}
                 </p>
-                <p className="text-sm text-gray-400 mt-1 mb-5">
-                  Based on {reviewCount} reviews
+                <p className="pb-1 text-xs text-zinc-400">
+                  /10 · {reviewCount} reviews
                 </p>
-              </>
+              </div>
             ) : (
-              <p className="text-sm text-gray-400 mb-5">No reviews yet</p>
+              <p className="mb-3 text-sm text-zinc-400">No reviews yet</p>
             )}
 
-            {serviceCategories.length > 0 && (
-              <div className="mb-5">
-                <p className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-2">
-                  Services
-                </p>
-                <ul className="space-y-1">
-                  {serviceCategories.map((cat) => (
-                    <li key={cat} className="text-sm text-gray-700 capitalize">
-                      {cat.replace(/_/g, ' ')}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+            {carrier.city ? (
+              <p className="mb-3 text-xs text-zinc-500">
+                Based in{' '}
+                <span className="font-semibold text-zinc-800">
+                  {carrier.city}
+                </span>
+              </p>
+            ) : null}
 
-            {carrier.city && (
-              <div className="mb-6">
-                <p className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-2">
-                  Location
-                </p>
-                <p className="text-sm text-gray-700">{carrier.city}</p>
-              </div>
-            )}
+            {(totalJobs ?? 0) > 0 ? (
+              <p className="mb-4 text-xs text-zinc-500">
+                <span className="font-semibold text-zinc-800">
+                  {Number(totalJobs).toLocaleString('en-NZ')}
+                </span>{' '}
+                completed jobs
+              </p>
+            ) : null}
 
             <Link
               href="/get-prices"
-              className="w-full block text-center bg-gray-900 hover:bg-gray-700 text-white font-bold py-4 rounded-xl uppercase tracking-widest text-sm transition-all duration-200"
+              className="block w-full rounded-xl bg-zinc-900 py-3 text-center text-sm font-bold text-white transition-colors hover:bg-zinc-700"
             >
               Request this carrier
             </Link>
           </div>
+        </aside>
+      </div>
+
+      {/* Mobile sticky CTA */}
+      <div className="fixed inset-x-0 bottom-[calc(3.65rem+env(safe-area-inset-bottom))] z-40 border-t border-zinc-200 bg-white/95 px-3 py-2.5 backdrop-blur md:hidden">
+        <div className="mx-auto flex max-w-5xl items-center gap-3">
+          {avgRating ? (
+            <div className="shrink-0">
+              <p className="text-lg font-black leading-none text-zinc-900">
+                {avgRating}
+              </p>
+              <p className="text-[10px] text-zinc-400">/10</p>
+            </div>
+          ) : null}
+          <Link
+            href="/get-prices"
+            className="flex min-h-11 flex-1 items-center justify-center rounded-xl bg-zinc-900 text-sm font-bold text-white active:scale-[0.99]"
+          >
+            Request this carrier
+          </Link>
         </div>
       </div>
     </div>

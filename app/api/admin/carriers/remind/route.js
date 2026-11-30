@@ -1,21 +1,17 @@
 import { NextResponse } from 'next/server'
-import { cookies } from 'next/headers'
-import { verifyAdminToken, COOKIE_NAME } from '@/lib/admin-auth'
-import { supabaseAdmin } from '@/lib/supabase/admin'
+import { supabaseAdmin } from '@/lib/db'
 import { sendEmail } from '@/lib/email'
 import { profileReminder } from '@/lib/email-templates'
 import { getUserContact } from '@/lib/users'
 import { loadChecklist } from '@/lib/carrier-profile'
 import { serverError } from '@/lib/api-errors'
+import { requireAdminApi } from '@/lib/require-admin'
 
 // POST /api/admin/carriers/remind { carrierId } — email the carrier exactly
 // which profile steps they still need before they can quote.
 export async function POST(req) {
-  const cookieStore = await cookies()
-  const token = cookieStore.get(COOKIE_NAME)?.value
-  if (!token || !verifyAdminToken(token)) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  }
+  const gate = await requireAdminApi()
+  if (!gate.ok) return gate.response
 
   const { carrierId } = await req.json().catch(() => ({}))
   const { data: carrier } = await supabaseAdmin

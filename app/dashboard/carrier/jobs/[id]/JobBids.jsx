@@ -3,23 +3,34 @@
 import { useState } from 'react'
 import { ChevronDown, MessageSquare } from 'lucide-react'
 import { formatMoney } from '@/lib/quotes'
+import PaginatedItems from '@/components/PaginatedItems'
 
 // Every live bid on the job, cheapest first. The carrier's own row expands
 // into a preview of their quote as the customer sees it (passed as children).
-export default function JobBids({ bids, title, children, defaultOpen = false }) {
+export default function JobBids({
+  bids,
+  title,
+  children,
+  defaultOpen = false,
+  hideHeader = false,
+}) {
   const [open, setOpen] = useState(defaultOpen)
 
   return (
-    <section className="mb-6">
-      <div className="mb-3 flex items-baseline justify-between">
-        <h2 className="text-lg font-bold text-gray-900">{title}</h2>
-        <p className="text-xs text-gray-400">
-          {bids.length} bid{bids.length === 1 ? '' : 's'} · cheapest first
-        </p>
-      </div>
+    <section className={hideHeader ? '' : 'mb-6'}>
+      {!hideHeader && title ? (
+        <div className="mb-3 flex items-baseline justify-between">
+          <h2 className="text-lg font-bold text-gray-900">{title}</h2>
+          <p className="text-xs text-gray-400">
+            {bids.length} bid{bids.length === 1 ? '' : 's'} · cheapest first
+          </p>
+        </div>
+      ) : null}
 
-      <ol className="space-y-1.5">
-        {bids.map((bid, i) => {
+      <PaginatedItems items={bids} resetKey="bids">
+        {(pageBids) => (
+      <ol className="space-y-2">
+        {pageBids.map((bid) => {
           const isOpen = bid.isMine && open
           return (
             <li key={bid.id}>
@@ -37,14 +48,16 @@ export default function JobBids({ bids, title, children, defaultOpen = false }) 
                       }
                     : undefined
                 }
-                className={`flex items-center justify-between gap-3 rounded-lg px-4 py-2.5 text-sm transition-colors ${
+                className={`flex flex-col gap-2 rounded-xl px-3 py-3 text-sm transition-colors sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-4 sm:py-3 ${
                   bid.isMine
-                    ? `cursor-pointer border border-teal-500 bg-teal-50/60 hover:bg-teal-50 ${isOpen ? 'rounded-b-none' : ''}`
-                    : 'border border-transparent bg-gray-100/80'
+                    ? `cursor-pointer border border-teal-500 bg-teal-50/70 shadow-[0_8px_24px_-16px_rgba(13,148,136,0.55)] hover:bg-teal-50 ${isOpen ? 'rounded-b-none' : ''}`
+                    : 'border border-zinc-100 bg-zinc-50/90'
                 }`}
               >
                 <div className="flex min-w-0 items-center gap-2">
-                  <span className="w-5 shrink-0 text-xs text-gray-400">{i + 1}.</span>
+                  <span className="w-5 shrink-0 text-xs text-gray-400">
+                    {bids.indexOf(bid) + 1}.
+                  </span>
                   <span className="truncate font-medium text-gray-900">{bid.name}</span>
                   {bid.rating > 0 && (
                     <span className="rounded bg-gray-900 px-1 py-px text-[10px] font-bold text-white">
@@ -57,14 +70,16 @@ export default function JobBids({ bids, title, children, defaultOpen = false }) 
                     </span>
                   )}
                 </div>
-                <div className="flex shrink-0 items-center gap-3">
+                <div className="flex shrink-0 items-center justify-between gap-3 pl-7 sm:pl-0 sm:justify-end">
                   {bid.messages > 0 && (
                     <span className="inline-flex items-center gap-1 text-xs text-gray-400">
                       <MessageSquare size={12} />
                       {bid.messages}
                     </span>
                   )}
-                  <span className="font-semibold text-gray-900">{formatMoney(bid.price)}</span>
+                  <span className="font-semibold text-gray-900 tabular-nums">
+                    {formatMoney(bid.price)}
+                  </span>
                   {bid.isMine && (
                     <ChevronDown
                       size={16}
@@ -82,6 +97,8 @@ export default function JobBids({ bids, title, children, defaultOpen = false }) 
           )
         })}
       </ol>
+        )}
+      </PaginatedItems>
     </section>
   )
 }

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
+import { createClient } from '@/lib/db'
+import { getAuthUser } from '@/lib/auth'
 import { trySendEmail } from '@/lib/email'
 import {
   carrierApplicationForAdmin,
@@ -13,10 +14,8 @@ const FRESH_MS = 15 * 60 * 1000
 // POST /api/carriers/registered — called by the sign-up page once the
 // carrier profile has been saved.
 export async function POST() {
+  const user = await getAuthUser()
   const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Unauthenticated' }, { status: 401 })
 
   const { data: carrier } = await supabase

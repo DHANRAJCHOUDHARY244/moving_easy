@@ -26,16 +26,18 @@ const CARDS = [
 
 export default function QuickActions() {
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
+    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 mb-6 sm:mb-8">
       {CARDS.map(({ href, icon: Icon, title, desc }) => (
         <Link
           key={href}
           href={href}
-          className="bg-white rounded-xl border border-gray-200 p-5 hover:shadow-md transition"
+          className="flex sm:block items-center gap-3 bg-white rounded-xl border border-gray-200 p-4 sm:p-5 min-h-14 hover:shadow-md transition active:bg-gray-50"
         >
-          <Icon size={28} className="text-gray-400 mb-2" />
-          <h3 className="font-semibold text-gray-800 text-sm">{title}</h3>
-          <p className="text-xs text-gray-400 mt-1">{desc}</p>
+          <Icon size={24} className="text-gray-400 shrink-0 sm:mb-2" />
+          <div>
+            <h3 className="font-semibold text-gray-800 text-sm">{title}</h3>
+            <p className="text-xs text-gray-400 mt-0.5">{desc}</p>
+          </div>
         </Link>
       ))}
     </div>

@@ -1,14 +1,11 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
-import { supabaseAdmin } from '@/lib/supabase/admin'
-
-// POST /api/chat/read { conversationId } — the viewer has seen this chat:
+import { createClient } from '@/lib/db'
+import { getAuthUser } from '@/lib/auth'
+import { supabaseAdmin } from '@/lib/db'// POST /api/chat/read { conversationId } — the viewer has seen this chat:
 // mark the other person's messages read and clear their chat notifications.
 export async function POST(req) {
+  const user = await getAuthUser()
   const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Unauthenticated' }, { status: 401 })
 
   const { conversationId } = await req.json().catch(() => ({}))

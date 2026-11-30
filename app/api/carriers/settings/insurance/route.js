@@ -1,14 +1,14 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
+import { createClient } from '@/lib/db'
+import { getAuthUser } from '@/lib/auth'
 import { privateFileUrl } from '@/lib/upload-rules'
 import { serverError } from '@/lib/api-errors'
+import { notifyAdminIfReadyForReview } from '@/lib/notify-admin-ready'
 
 export async function POST(req) {
   try {
-    const supabase = await createClient()
-    const {
-      data: { user },
-    } = await supabase.auth.getUser()
+    const user = await getAuthUser()
+  const supabase = await createClient()
     if (!user) return NextResponse.json({ error: 'Unauthenticated' }, { status: 401 })
 
     const body = await req.json().catch(() => ({}))
@@ -44,6 +44,7 @@ export async function POST(req) {
       .single()
 
     if (error) return serverError('carriers/settings/insurance', error)
+    await notifyAdminIfReadyForReview(user.id)
     return NextResponse.json({ data })
   } catch (err) {
     console.error('[insurance:POST]', err)

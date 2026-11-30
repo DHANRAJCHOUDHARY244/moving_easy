@@ -1,5 +1,6 @@
 import { Suspense } from 'react'
-import { createClient } from '@/lib/supabase/server'
+import { createClient } from '@/lib/db'
+import { getAuthUser } from '@/lib/auth'
 import MovingHero from '@/components/main/MovingHero'
 import PopularServices from '@/components/main/PopularServices'
 import RecentReviews from '@/components/main/RecentReviews'
@@ -40,10 +41,8 @@ async function HeroWithRating({ isCarrier }) {
 }
 
 export default async function Home() {
+  const user = await getAuthUser()
   const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
 
   let isCarrier = false
   if (user) {
@@ -58,7 +57,7 @@ export default async function Home() {
   return (
     <>
       <Suspense
-        fallback={<Skeleton className="min-h-[85vh] w-full rounded-none" />}
+        fallback={<Skeleton className="min-h-[100svh] w-full rounded-none" />}
       >
         <HeroWithRating isCarrier={isCarrier} />
       </Suspense>

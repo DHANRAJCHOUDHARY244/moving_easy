@@ -1,26 +1,24 @@
 export const runtime = 'nodejs'
 
 import { NextResponse } from 'next/server'
-import { cookies } from 'next/headers'
 import { GetObjectCommand } from '@aws-sdk/client-s3'
 import { s3Client, BUCKET_NAME } from '@/lib/s3'
-import { createClient } from '@/lib/supabase/server'
-import { verifyAdminToken, COOKIE_NAME } from '@/lib/admin-auth'
-import { supabaseAdmin } from '@/lib/supabase/admin'
-
-// Only verification files are served here; photos stay on public URLs.
+import { createClient } from '@/lib/db'
+import { getAuthUser } from '@/lib/auth'
+import { supabaseAdmin } from '@/lib/db'// Only verification files are served here; photos stay on public URLs.
 const PRIVATE_PREFIXES = ['private/', 'carrier-documents/']
 
 async function canView(key) {
-  const cookieStore = await cookies()
-  const adminToken = cookieStore.get(COOKIE_NAME)?.value
-  if (adminToken && verifyAdminToken(adminToken)) return true
-
+  const user = await getAuthUser()
   const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
   if (!user) return false
+
+  const { data: profile } = await supabaseAdmin
+    .from('profiles')
+    .select('is_admin')
+    .eq('id', user.id)
+    .maybeSingle()
+  if (profile?.is_admin) return true
 
   // The carrier who uploaded it (as a document or an insurance proof)
   const [{ count: docs }, { count: policies }] = await Promise.all([
