@@ -1,5 +1,13 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Airo / GoDaddy preview hosts hit /_next/* cross-origin in "dev" mode
+  allowedDevOrigins: [
+    'localhost',
+    '127.0.0.1',
+    '*.preview.c37.airoapp.ai',
+    '*.airoapp.ai',
+    '*.godaddy.com',
+  ],
   images: {
     remotePatterns: [
       {

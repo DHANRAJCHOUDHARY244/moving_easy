@@ -2,18 +2,42 @@
  * Custom Next.js HTTP server with Socket.IO for live updates.
  * Dev:  npm run dev
  * Prod: npm run start
+ *
+ * Hosted containers (GoDaddy / Airo) deny Turbopack helper port binds → use webpack.
  */
 require('dotenv').config({ path: '.env' })
 
+const fs = require('fs')
 const { createServer } = require('http')
 const { parse } = require('url')
 const next = require('next')
 const { Server } = require('socket.io')
 const { jwtVerify } = require('jose')
 
+function isHostedContainer() {
+  if (process.env.LOCAL_DEV === '1') return false
+  if (process.env.FORCE_PROD === '1') return true
+  if (fs.existsSync('/.dockerenv')) return true
+  const h = String(process.env.HOSTNAME || '')
+  if (/^[a-f0-9]{12}$/i.test(h)) return true
+  if (/airoapp|godaddy|c37\.airo/i.test(h)) return true
+  return process.env.AIRO_PREVIEW === '1'
+}
+
+const hosted = isHostedContainer()
+if (hosted && process.env.NODE_ENV !== 'production') {
+  process.env.NODE_ENV = 'production'
+  console.log('[server] hosted container — forcing NODE_ENV=production')
+}
+
 const dev = process.env.NODE_ENV !== 'production'
 const hostname = process.env.HOSTNAME || 'localhost'
 const port = Number(process.env.PORT || 3000)
+// Turbopack CSS worker tries to bind a local port → EACCES on restricted hosts
+const useWebpack =
+  process.env.NEXT_WEBPACK === '1' ||
+  hosted ||
+  process.env.NODE_ENV === 'production'
 
 const ACCESS_COOKIE = 'me_access'
 
@@ -49,8 +73,17 @@ async function userIdFromSocket(socket) {
   }
 }
 
-const app = next({ dev, hostname, port })
+const app = next({
+  dev,
+  hostname,
+  port,
+  ...(useWebpack ? { webpack: true } : {}),
+})
 const handle = app.getRequestHandler()
+
+if (useWebpack) {
+  console.log('[server] bundler=webpack (Turbopack disabled for this host)')
+}
 
 app.prepare().then(() => {
   const httpServer = createServer(async (req, res) => {
