@@ -41,6 +41,7 @@
     "sonner": "^2.0.7",
     "stripe": "^22.2.2",
     "tailwind-merge": "3.6.0",
+    "typescript": "5.9.3",
     "zod": "4.4.3",
     "zustand": "5.0.14"
   },
