@@ -3,13 +3,17 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "node server.js",
+    "dev": "node scripts/boot.js",
     "dev:next": "next dev",
     "build": "next build",
-    "start": "NODE_ENV=production node server.js",
+    "start": "NODE_ENV=production node scripts/boot.js",
     "start:next": "next start",
     "lint": "eslint",
-    "db:seed:users": "node --env-file=.env scripts/seed-users.js"
+    "db:seed:users": "node --env-file=.env scripts/seed-users.js",
+    "postinstall": "node -e \"console.log('[postinstall] deps ready')\""
+  },
+  "engines": {
+    "node": ">=20"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1079.0",
