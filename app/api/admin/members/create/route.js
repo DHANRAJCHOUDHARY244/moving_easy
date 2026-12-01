@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
-import { randomBytes, randomUUID } from 'crypto'
+import { randomBytes } from 'crypto'
+import mongoose from 'mongoose'
 import { requireAdminApi } from '@/lib/require-admin'
 import { getDb } from '@/lib/db'
 import { getProfileByEmail, hashPassword } from '@/lib/auth'
@@ -39,7 +40,7 @@ export async function POST(req) {
 
     const plain = tempPassword()
     const password_hash = await hashPassword(plain)
-    const id = randomUUID()
+    const id = new mongoose.Types.ObjectId().toString()
     const db = getDb()
 
     const { error } = await db.from('profiles').insert({
