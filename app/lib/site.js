@@ -1,7 +1,7 @@
 // The one canonical public address of the site. Set NEXT_PUBLIC_APP_URL per
-// environment; production is https://www.movingeasy.co.nz.
+// environment; production is https://movingeasy.co.nz (apex, not www).
 export const SITE_URL = (
-  process.env.NEXT_PUBLIC_APP_URL || 'https://www.movingeasy.co.nz'
+  process.env.NEXT_PUBLIC_APP_URL || 'https://movingeasy.co.nz'
 ).replace(/\/$/, '')
 
 export const SITE_NAME = 'Moving Easy'

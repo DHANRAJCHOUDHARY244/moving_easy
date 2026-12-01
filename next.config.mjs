@@ -8,6 +8,19 @@ const nextConfig = {
     '*.airoapp.ai',
     '*.godaddy.com',
   ],
+  // Canonical host is apex (matches NEXT_PUBLIC_APP_URL). www currently
+  // serves a broken home RSC (Mongo-backed Suspense digests); send everyone
+  // to the working apex deployment.
+  async redirects() {
+    return [
+      {
+        source: '/:path*',
+        has: [{ type: 'host', value: 'www.movingeasy.co.nz' }],
+        destination: 'https://movingeasy.co.nz/:path*',
+        permanent: true,
+      },
+    ]
+  },
   images: {
     remotePatterns: [
       {

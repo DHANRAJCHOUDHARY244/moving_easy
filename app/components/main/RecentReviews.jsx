@@ -3,23 +3,21 @@ import Link from 'next/link'
 import RecentReviewsAnimated from './RecentReviewsAnimated'
 
 export default async function RecentReviews() {
-  const supabase = await createClient()
-
-  const { data: reviews } = await supabase
-    .from('reviews')
-    .select(
-      `
-      id,
-      rating,
-      comment,
-      created_at,
-      carrier_id,
-      carrier_profiles ( public_name ),
-      jobs ( pickup_address, delivery_address, type )
-    `,
-    )
-    .order('created_at', { ascending: false })
-    .limit(6)
+  let reviews = null
+  try {
+    const supabase = await createClient()
+    const { data } = await supabase
+      .from('reviews')
+      .select(
+        'id, rating, comment, created_at, carrier_id, carrier_profiles(public_name), jobs(pickup_address, delivery_address, type)',
+      )
+      .order('created_at', { ascending: false })
+      .limit(6)
+    reviews = data
+  } catch (err) {
+    console.error('[RecentReviews]', err?.message || err)
+    return null
+  }
 
   if (!reviews || reviews.length === 0) return null
 

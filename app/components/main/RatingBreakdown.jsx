@@ -2,16 +2,22 @@ import { createClient } from '@/lib/db'
 import RatingBreakdownAnimated from './RatingBreakdownAnimated'
 
 export default async function RatingBreakdown() {
-  const supabase = await createClient()
+  let reviews = null
+  try {
+    const supabase = await createClient()
+    const { data, error } = await supabase.from('reviews').select('rating')
+    if (error) return null
+    reviews = data
+  } catch (err) {
+    console.error('[RatingBreakdown]', err?.message || err)
+    return null
+  }
 
-  const { data: reviews, error } = await supabase
-    .from('reviews')
-    .select('rating')
-
-  if (error || !reviews || reviews.length === 0) return null
+  if (!reviews || reviews.length === 0) return null
 
   const total = reviews.length
-  const avg = reviews.reduce((s, r) => s + r.rating, 0) / total
+  const avg = reviews.reduce((s, r) => s + (Number(r.rating) || 0), 0) / total
+  if (!Number.isFinite(avg)) return null
 
   const bins = { excellent: 0, great: 0, average: 0, poor: 0 }
   reviews.forEach((r) => {

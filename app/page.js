@@ -17,18 +17,24 @@ function Skeleton({ className = '' }) {
 }
 
 async function HeroWithRating({ isCarrier }) {
-  const supabase = await createClient()
-
-  const { count, data } = await supabase
-    .from('reviews')
-    .select('rating', { count: 'exact', head: false })
-    .limit(1000)
-
   let avgRating = null
-  let reviewCount = count || 0
+  let reviewCount = 0
 
-  if (data && data.length > 0) {
-    avgRating = data.reduce((s, r) => s + r.rating, 0) / data.length
+  try {
+    const supabase = await createClient()
+    const { count, data } = await supabase
+      .from('reviews')
+      .select('rating', { count: 'exact', head: false })
+      .limit(1000)
+
+    reviewCount = count || 0
+    if (data && data.length > 0) {
+      const sum = data.reduce((s, r) => s + (Number(r.rating) || 0), 0)
+      const avg = sum / data.length
+      avgRating = Number.isFinite(avg) ? avg : null
+    }
+  } catch (err) {
+    console.error('[HeroWithRating]', err?.message || err)
   }
 
   return (
@@ -41,17 +47,20 @@ async function HeroWithRating({ isCarrier }) {
 }
 
 export default async function Home() {
-  const user = await getAuthUser()
-  const supabase = await createClient()
-
   let isCarrier = false
-  if (user) {
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('role')
-      .eq('id', user.id)
-      .single()
-    isCarrier = profile?.role === 'carrier'
+  try {
+    const user = await getAuthUser()
+    if (user) {
+      const supabase = await createClient()
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('role')
+        .eq('id', user.id)
+        .maybeSingle()
+      isCarrier = profile?.role === 'carrier'
+    }
+  } catch (err) {
+    console.error('[Home auth]', err?.message || err)
   }
 
   return (

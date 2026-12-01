@@ -67,18 +67,39 @@ function parseSelect(selectStr) {
   if (!selectStr || selectStr === '*') {
     return { fields: null, embeds: [] }
   }
-  const parts = selectStr.split(',').map((s) => s.trim()).filter(Boolean)
+  // Split on commas that are not inside embed parentheses so
+  // `jobs(pickup_address, delivery_address)` stays one part.
+  const parts = []
+  let buf = ''
+  let depth = 0
+  for (const ch of String(selectStr)) {
+    if (ch === '(') depth += 1
+    else if (ch === ')') depth = Math.max(0, depth - 1)
+    if (ch === ',' && depth === 0) {
+      const piece = buf.trim()
+      if (piece) parts.push(piece)
+      buf = ''
+      continue
+    }
+    buf += ch
+  }
+  const tail = buf.trim()
+  if (tail) parts.push(tail)
+
   const fields = []
   const embeds = []
   for (const part of parts) {
-    const m = part.match(/^(\w+)\(([*]|[^)]+)\)$/)
+    const m = part.match(/^(\w+)\s*\(([*]|[^)]+)\)$/)
     if (m) {
       const name = m[1]
       const inner = m[2].trim()
       embeds.push({
         name,
         countOnly: inner === 'count',
-        fields: inner === '*' || inner === 'count' ? null : inner.split(',').map((s) => s.trim()),
+        fields:
+          inner === '*' || inner === 'count'
+            ? null
+            : inner.split(',').map((s) => s.trim()).filter(Boolean),
       })
     } else if (part !== '*') {
       fields.push(part === 'id' ? '_id' : part)
