@@ -48,7 +48,7 @@ export async function POST(req) {
     .replace(/^-|-$/g, '')
   const slug = `${slugBase}-${user.id.slice(-4)}`
 
-  // 1. Create carrier profile
+  // 1. Create carrier profile (address lives on carrier_profiles — no separate table)
   const { data: carrier, error } = await supabase
     .from('carrier_profiles')
     .insert({
@@ -65,6 +65,12 @@ export async function POST(req) {
 
       service_categories: data.categories,
 
+      street: data.street,
+      address_line1: data.street,
+      city: data.city,
+      region: data.region || null,
+      postcode: data.postcode || null,
+
       slug,
 
       application_status: 'pending',
@@ -76,23 +82,7 @@ export async function POST(req) {
     return serverError('carriers/register', error)
   }
 
-  // 2. Save address
-  const { error: addressError } = await supabase
-    .from('carrier_addresses')
-    .insert({
-      carrier_id: carrier.id,
-
-      street: data.street,
-      city: data.city,
-      region: data.region,
-      postcode: data.postcode,
-    })
-
-  if (addressError) {
-    return serverError('carriers/register', addressError)
-  }
-
-  // 3. Update user role
+  // 2. Update user role
   const { error: profileError } = await supabase
     .from('profiles')
     .update({

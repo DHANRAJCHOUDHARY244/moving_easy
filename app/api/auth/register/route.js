@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { randomUUID } from 'crypto'
+import mongoose from 'mongoose'
 import { getDb } from '@/lib/db'
 import { getProfileByEmail, hashPassword } from '@/lib/auth'
 import { issueOtp, OTP_PURPOSE } from '@/lib/otp'
@@ -45,7 +45,8 @@ export async function POST(req) {
 
     const password_hash = await hashPassword(parsed.data.password)
     const db = getDb()
-    const id = existing?.id || randomUUID()
+    // Profiles use Mongo ObjectIds (not UUIDs) — match existing seed data + FK refs.
+    const id = existing?.id || new mongoose.Types.ObjectId().toString()
     const requestedRole = isCarrier ? 'carrier' : 'customer'
     const profileFields = {
       email,
