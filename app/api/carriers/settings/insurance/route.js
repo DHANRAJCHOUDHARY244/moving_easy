@@ -17,6 +17,12 @@ export async function POST(req) {
       body.coverage_amount === '' || body.coverage_amount == null
         ? null
         : Number(body.coverage_amount)
+    const goodsTransitProvider =
+      String(body.goods_and_transit_provider ?? '').trim().slice(0, 120) || null
+    const goodsTransit =
+      body.goods_and_transit_amount === '' || body.goods_and_transit_amount == null
+        ? null
+        : Number(body.goods_and_transit_amount)
     const proofKey = body.proof_key || null
 
     if (!providerName) {
@@ -24,6 +30,15 @@ export async function POST(req) {
     }
     if (coverage !== null && (!Number.isFinite(coverage) || coverage < 0 || coverage > 1e10)) {
       return NextResponse.json({ error: 'Enter a valid coverage amount' }, { status: 400 })
+    }
+    if (
+      goodsTransit !== null &&
+      (!Number.isFinite(goodsTransit) || goodsTransit < 0 || goodsTransit > 1e10)
+    ) {
+      return NextResponse.json(
+        { error: 'Enter a valid Goods & Transit amount' },
+        { status: 400 },
+      )
     }
     // The proof must be a file this carrier uploaded — never an arbitrary URL.
     if (proofKey && !proofKey.startsWith(`private/carrier-documents/${user.id}/`)) {
@@ -36,6 +51,8 @@ export async function POST(req) {
         carrier_id: user.id,
         provider_name: providerName,
         coverage_amount: coverage,
+        goods_and_transit_provider: goodsTransitProvider,
+        goods_and_transit_amount: goodsTransit,
         proof_url: privateFileUrl(proofKey),
         proof_key: proofKey,
         status: 'pending',

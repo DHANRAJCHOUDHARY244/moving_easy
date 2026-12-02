@@ -23,7 +23,12 @@ export default function InsuranceTab({ carrierId, insurance: initial }) {
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(insuranceSchema),
-    defaultValues: { provider_name: '', coverage_amount: '' },
+    defaultValues: {
+      provider_name: '',
+      coverage_amount: '',
+      goods_and_transit_provider: '',
+      goods_and_transit_amount: '',
+    },
   })
 
   async function onAdd(data) {
@@ -57,6 +62,8 @@ export default function InsuranceTab({ carrierId, insurance: initial }) {
       body: JSON.stringify({
         provider_name: data.provider_name,
         coverage_amount: data.coverage_amount,
+        goods_and_transit_provider: data.goods_and_transit_provider,
+        goods_and_transit_amount: data.goods_and_transit_amount,
         proof_url: proofUrl,
         proof_key: proofKey,
       }),
@@ -147,14 +154,53 @@ export default function InsuranceTab({ carrierId, insurance: initial }) {
 
           <div>
             <label className="block text-xs font-medium text-gray-500 mb-1">
-              Coverage amount
+              Coverage amount (NZD)
             </label>
             <input
               {...register('coverage_amount')}
               type="number"
+              min="0"
+              step="1"
+              inputMode="numeric"
               className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
               placeholder="e.g. 1000000"
             />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-gray-500 mb-1">
+              Goods &amp; Transit provider
+            </label>
+            <input
+              {...register('goods_and_transit_provider')}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
+              placeholder="e.g. NZI Goods in Transit"
+            />
+            {errors.goods_and_transit_provider && (
+              <p className="text-red-500 text-xs mt-1">
+                {errors.goods_and_transit_provider.message}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-gray-500 mb-1">
+              Goods &amp; Transit amount (NZD)
+            </label>
+            <input
+              {...register('goods_and_transit_amount')}
+              type="number"
+              min="0"
+              step="1"
+              inputMode="numeric"
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
+              placeholder="e.g. 50000"
+            />
+            {errors.goods_and_transit_amount && (
+              <p className="text-red-500 text-xs mt-1">
+                {errors.goods_and_transit_amount.message}
+              </p>
+            )}
           </div>
 
           <div>
@@ -222,11 +268,29 @@ export default function InsuranceTab({ carrierId, insurance: initial }) {
                 <p className="text-sm font-medium text-gray-900">
                   {p.provider_name}
                 </p>
-                {p.coverage_amount && (
-                  <p className="text-xs text-gray-400">
-                    ${Number(p.coverage_amount).toLocaleString('en-NZ')} coverage
-                  </p>
-                )}
+                <div className="flex flex-wrap gap-x-3 gap-y-0.5">
+                  {p.coverage_amount != null && p.coverage_amount !== '' && (
+                    <p className="text-xs text-gray-400">
+                      ${Number(p.coverage_amount).toLocaleString('en-NZ')} coverage
+                    </p>
+                  )}
+                  {(p.goods_and_transit_provider ||
+                    (p.goods_and_transit_amount != null &&
+                      p.goods_and_transit_amount !== '')) && (
+                    <p className="text-xs text-gray-400">
+                      {[
+                        p.goods_and_transit_provider,
+                        p.goods_and_transit_amount != null &&
+                        p.goods_and_transit_amount !== ''
+                          ? `$${Number(p.goods_and_transit_amount).toLocaleString('en-NZ')}`
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}{' '}
+                      Goods &amp; Transit
+                    </p>
+                  )}
+                </div>
               </div>
             </div>
             <div className="flex items-center gap-3">

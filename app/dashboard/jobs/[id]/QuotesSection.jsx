@@ -86,7 +86,7 @@ export default function QuotesSection({
                   </span>
                 )}
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2 sm:gap-3">
                 {isCancelled ? (
                   <span className="text-sm text-gray-400">Cancelled</span>
                 ) : isRejected ? (
@@ -95,6 +95,18 @@ export default function QuotesSection({
                   <span className="font-bold text-gray-900 text-sm">
                     ${Number(quote.price).toLocaleString('en-NZ')}
                   </span>
+                )}
+                {canAccept && (
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    className="shrink-0"
+                  >
+                    <AcceptQuoteButton
+                      quoteId={quote.id}
+                      jobId={job.id}
+                      variant="default"
+                    />
+                  </div>
                 )}
                 <svg
                   className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`}

@@ -138,4 +138,17 @@ export const insuranceSchema = z.object({
     .string()
     .optional()
     .transform((v) => (v ? parseFloat(v) : null)),
+  goods_and_transit_provider: z
+    .string()
+    .optional()
+    .transform((v) => (v == null ? '' : String(v).trim()))
+    .refine((v) => !v || v.length <= 120, 'Provider name is too long'),
+  goods_and_transit_amount: z
+    .string()
+    .optional()
+    .transform((v) => (v === '' || v == null ? null : parseFloat(v)))
+    .refine(
+      (v) => v == null || (Number.isFinite(v) && v >= 0),
+      'Enter a valid Goods & Transit amount',
+    ),
 })

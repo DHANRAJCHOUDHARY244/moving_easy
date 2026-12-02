@@ -310,58 +310,56 @@ export default async function CarrierDetailPage({ params }) {
         {!documents?.length ? (
           <p className="text-sm text-gray-400">No documents uploaded.</p>
         ) : (
-          <PaginatedItems items={documents} resetKey="docs">
-            {(pageDocs) => (
           <div className="space-y-3">
-            {pageDocs.map((doc) => (
-              <div
-                key={doc.id}
-                className="flex items-center justify-between border border-gray-100 rounded-lg p-4"
-              >
-                <div>
-                  <p className="text-sm font-medium text-gray-800 capitalize">
-                    {doc.document_type?.replace(/_/g, ' ')}
-                  </p>
-                  <div className="flex items-center gap-3 mt-0.5">
-                    <a
-                      href={privateFileUrl(doc.file_key) ?? doc.file_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-xs text-blue-600 hover:underline"
-                    >
-                      View file →
-                    </a>
-                    <span
-                      className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
-                        doc.status === 'approved'
-                          ? 'bg-green-100 text-green-700'
-                          : doc.status === 'disapproved'
-                            ? 'bg-red-100 text-red-700'
-                            : 'bg-yellow-100 text-yellow-700'
-                      }`}
-                    >
-                      {doc.status}
-                    </span>
-                    {doc.reviewed_at && (
-                      <span className="text-xs text-gray-400">
-                        Reviewed:{' '}
-                        {new Date(doc.reviewed_at).toLocaleDateString('en-NZ')}
+            <PaginatedItems resetKey="docs">
+              {documents.map((doc) => (
+                <div
+                  key={doc.id}
+                  className="flex items-center justify-between border border-gray-100 rounded-lg p-4"
+                >
+                  <div>
+                    <p className="text-sm font-medium text-gray-800 capitalize">
+                      {doc.document_type?.replace(/_/g, ' ')}
+                    </p>
+                    <div className="flex items-center gap-3 mt-0.5">
+                      <a
+                        href={privateFileUrl(doc.file_key) ?? doc.file_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-xs text-blue-600 hover:underline"
+                      >
+                        View file →
+                      </a>
+                      <span
+                        className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
+                          doc.status === 'approved'
+                            ? 'bg-green-100 text-green-700'
+                            : doc.status === 'disapproved'
+                              ? 'bg-red-100 text-red-700'
+                              : 'bg-yellow-100 text-yellow-700'
+                        }`}
+                      >
+                        {doc.status}
                       </span>
-                    )}
+                      {doc.reviewed_at && (
+                        <span className="text-xs text-gray-400">
+                          Reviewed:{' '}
+                          {new Date(doc.reviewed_at).toLocaleDateString('en-NZ')}
+                        </span>
+                      )}
+                    </div>
                   </div>
+                  {doc.status === 'pending' && (
+                    <ReviewButton
+                      type="document"
+                      id={doc.id}
+                      carrierId={carrier.id}
+                    />
+                  )}
                 </div>
-                {doc.status === 'pending' && (
-                  <ReviewButton
-                    type="document"
-                    id={doc.id}
-                    carrierId={carrier.id}
-                  />
-                )}
-              </div>
-            ))}
+              ))}
+            </PaginatedItems>
           </div>
-            )}
-          </PaginatedItems>
         )}
       </div>
 
@@ -373,65 +371,80 @@ export default async function CarrierDetailPage({ params }) {
             No insurance policies uploaded.
           </p>
         ) : (
-          <PaginatedItems items={insurance} resetKey="insurance">
-            {(pageIns) => (
           <div className="space-y-3">
-            {pageIns.map((ins) => (
-              <div
-                key={ins.id}
-                className="flex items-center justify-between border border-gray-100 rounded-lg p-4"
-              >
-                <div>
-                  <p className="text-sm font-medium text-gray-800">
-                    {ins.provider_name}
-                  </p>
-                  <div className="flex items-center gap-3 mt-0.5">
-                    {ins.coverage_amount && (
-                      <span className="text-xs text-gray-500">
-                        ${Number(ins.coverage_amount).toLocaleString()}
-                      </span>
-                    )}
-                    {(ins.proof_key || ins.proof_url) && (
-                      <a
-                        href={privateFileUrl(ins.proof_key) ?? ins.proof_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-xs text-blue-600 hover:underline"
+            <PaginatedItems resetKey="insurance">
+              {insurance.map((ins) => (
+                <div
+                  key={ins.id}
+                  className="flex items-center justify-between border border-gray-100 rounded-lg p-4"
+                >
+                  <div>
+                    <p className="text-sm font-medium text-gray-800">
+                      {ins.provider_name}
+                    </p>
+                    <div className="flex items-center gap-3 mt-0.5">
+                      {ins.coverage_amount != null && ins.coverage_amount !== '' && (
+                        <span className="text-xs text-gray-500">
+                          ${Number(ins.coverage_amount).toLocaleString('en-NZ')}{' '}
+                          coverage
+                        </span>
+                      )}
+                      {(ins.goods_and_transit_provider ||
+                        (ins.goods_and_transit_amount != null &&
+                          ins.goods_and_transit_amount !== '')) && (
+                        <span className="text-xs text-gray-500">
+                          {[
+                            ins.goods_and_transit_provider,
+                            ins.goods_and_transit_amount != null &&
+                            ins.goods_and_transit_amount !== ''
+                              ? `$${Number(ins.goods_and_transit_amount).toLocaleString('en-NZ')}`
+                              : null,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}{' '}
+                          Goods &amp; Transit
+                        </span>
+                      )}
+                      {(ins.proof_key || ins.proof_url) && (
+                        <a
+                          href={privateFileUrl(ins.proof_key) ?? ins.proof_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-xs text-blue-600 hover:underline"
+                        >
+                          View proof →
+                        </a>
+                      )}
+                      <span
+                        className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
+                          ins.status === 'approved'
+                            ? 'bg-green-100 text-green-700'
+                            : ins.status === 'disapproved'
+                              ? 'bg-red-100 text-red-700'
+                              : 'bg-yellow-100 text-yellow-700'
+                        }`}
                       >
-                        View proof →
-                      </a>
-                    )}
-                    <span
-                      className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
-                        ins.status === 'approved'
-                          ? 'bg-green-100 text-green-700'
-                          : ins.status === 'disapproved'
-                            ? 'bg-red-100 text-red-700'
-                            : 'bg-yellow-100 text-yellow-700'
-                      }`}
-                    >
-                      {ins.status}
-                    </span>
-                    {ins.reviewed_at && (
-                      <span className="text-xs text-gray-400">
-                        Reviewed:{' '}
-                        {new Date(ins.reviewed_at).toLocaleDateString('en-NZ')}
+                        {ins.status}
                       </span>
-                    )}
+                      {ins.reviewed_at && (
+                        <span className="text-xs text-gray-400">
+                          Reviewed:{' '}
+                          {new Date(ins.reviewed_at).toLocaleDateString('en-NZ')}
+                        </span>
+                      )}
+                    </div>
                   </div>
+                  {ins.status === 'pending' && (
+                    <ReviewButton
+                      type="insurance"
+                      id={ins.id}
+                      carrierId={carrier.id}
+                    />
+                  )}
                 </div>
-                {ins.status === 'pending' && (
-                  <ReviewButton
-                    type="insurance"
-                    id={ins.id}
-                    carrierId={carrier.id}
-                  />
-                )}
-              </div>
-            ))}
+              ))}
+            </PaginatedItems>
           </div>
-            )}
-          </PaginatedItems>
         )}
       </div>
     </div>

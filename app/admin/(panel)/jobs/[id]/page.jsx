@@ -631,82 +631,81 @@ export default async function AdminJobDetailPage({ params }) {
           {!quotes?.length ? (
             <p className="text-sm text-zinc-400">No quotes yet.</p>
           ) : (
-            <PaginatedItems items={quotes} resetKey="quotes">
-              {(pageQuotes) => (
             <div className="space-y-3">
-              {pageQuotes.map((q) => {
-                const cp = carrierById[q.carrier_id]
-                const cu = carrierUserById[q.carrier_id]
-                const fee = platformFee(q.price, feeRate)
-                return (
-                  <article
-                    key={q.id}
-                    className="rounded-2xl border border-zinc-200 p-4 sm:p-5 hover:border-teal-200/80 transition-colors"
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Link
-                            href={`/admin/carriers/${q.carrier_id}`}
-                            className="font-semibold text-zinc-900 hover:text-teal-800"
-                          >
-                            {cp?.public_name ||
-                              cu?.email ||
-                              'Unknown carrier'}
-                          </Link>
-                          <span
-                            className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ring-1 ring-inset capitalize ${
-                              QUOTE_CHIP[q.status] || QUOTE_CHIP.pending
-                            }`}
-                          >
-                            {q.status}
-                          </span>
+              <PaginatedItems resetKey="quotes">
+                {quotes.map((q) => {
+                  const cp = carrierById[q.carrier_id]
+                  const cu = carrierUserById[q.carrier_id]
+                  const fee = platformFee(q.price, feeRate)
+                  return (
+                    <article
+                      key={q.id}
+                      className="rounded-2xl border border-zinc-200 p-4 sm:p-5 hover:border-teal-200/80 transition-colors"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Link
+                              href={`/admin/carriers/${q.carrier_id}`}
+                              className="font-semibold text-zinc-900 hover:text-teal-800"
+                            >
+                              {cp?.public_name ||
+                                cu?.email ||
+                                'Unknown carrier'}
+                            </Link>
+                            <span
+                              className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ring-1 ring-inset capitalize ${
+                                QUOTE_CHIP[q.status] || QUOTE_CHIP.pending
+                              }`}
+                            >
+                              {q.status}
+                            </span>
+                          </div>
+                          <p className="text-xs text-zinc-400 mt-1">
+                            {cu?.email || '—'} · {fmtWhen(q.created_at)}
+                          </p>
                         </div>
-                        <p className="text-xs text-zinc-400 mt-1">
-                          {cu?.email || '—'} · {fmtWhen(q.created_at)}
+                        <div className="text-right">
+                          <p className="text-2xl font-semibold tabular-nums tracking-tight text-zinc-900">
+                            {formatMoney(q.price)}
+                          </p>
+                          <p className="text-[11px] text-zinc-400 mt-0.5">
+                            Platform fee ≈ {formatMoney(fee)} ({feePct}%)
+                          </p>
+                        </div>
+                      </div>
+                      <div className="mt-3 grid sm:grid-cols-2 gap-2 text-sm text-zinc-600">
+                        <p>
+                          <span className="text-zinc-400">Collection: </span>
+                          {formatCollectionWindow(q)}
+                        </p>
+                        <p>
+                          <span className="text-zinc-400">Payment: </span>
+                          {(q.payment_methods || []).join(', ') ||
+                            'Carrier default'}
+                          {(q.payment_timeframes || []).length
+                            ? ` · ${(q.payment_timeframes || []).join(', ')}`
+                            : ''}
                         </p>
                       </div>
-                      <div className="text-right">
-                        <p className="text-2xl font-semibold tabular-nums tracking-tight text-zinc-900">
-                          {formatMoney(q.price)}
+                      {q.message ? (
+                        <p className="mt-3 text-sm text-zinc-700 bg-zinc-50 rounded-xl px-3 py-2.5 leading-relaxed">
+                          {q.message}
                         </p>
-                        <p className="text-[11px] text-zinc-400 mt-0.5">
-                          Platform fee ≈ {formatMoney(fee)} ({feePct}%)
+                      ) : null}
+                      {q.carrier_notes ? (
+                        <p className="mt-2 text-xs text-amber-800/90 bg-amber-50 rounded-xl px-3 py-2">
+                          Carrier notes (private): {q.carrier_notes}
                         </p>
-                      </div>
-                    </div>
-                    <div className="mt-3 grid sm:grid-cols-2 gap-2 text-sm text-zinc-600">
-                      <p>
-                        <span className="text-zinc-400">Collection: </span>
-                        {formatCollectionWindow(q)}
+                      ) : null}
+                      <p className="mt-2 text-[11px] font-mono text-zinc-400">
+                        quote #{q.numericId ?? '—'} · {q.id}
                       </p>
-                      <p>
-                        <span className="text-zinc-400">Payment: </span>
-                        {(q.payment_methods || []).join(', ') || 'Carrier default'}
-                        {(q.payment_timeframes || []).length
-                          ? ` · ${(q.payment_timeframes || []).join(', ')}`
-                          : ''}
-                      </p>
-                    </div>
-                    {q.message ? (
-                      <p className="mt-3 text-sm text-zinc-700 bg-zinc-50 rounded-xl px-3 py-2.5 leading-relaxed">
-                        {q.message}
-                      </p>
-                    ) : null}
-                    {q.carrier_notes ? (
-                      <p className="mt-2 text-xs text-amber-800/90 bg-amber-50 rounded-xl px-3 py-2">
-                        Carrier notes (private): {q.carrier_notes}
-                      </p>
-                    ) : null}
-                    <p className="mt-2 text-[11px] font-mono text-zinc-350 text-zinc-400">
-                      quote #{q.numericId ?? '—'} · {q.id}
-                    </p>
-                  </article>
-                )
-              })}
+                    </article>
+                  )
+                })}
+              </PaginatedItems>
             </div>
-              )}
-            </PaginatedItems>
           )}
         </Section>
 
@@ -727,52 +726,50 @@ export default async function AdminJobDetailPage({ params }) {
           {!bookings?.length ? (
             <p className="text-sm text-zinc-400">No bookings for this job.</p>
           ) : (
-            <PaginatedItems items={bookings} resetKey="bookings">
-              {(pageBookings) => (
             <div className="space-y-3">
-              {pageBookings.map((b) => {
-                const cp = carrierById[b.carrier_id]
-                return (
-                  <div
-                    key={b.id}
-                    className="rounded-2xl border border-zinc-200 px-4 py-4 flex flex-wrap items-start justify-between gap-3"
-                  >
-                    <div>
-                      <p className="font-semibold text-zinc-900 capitalize">
-                        {b.status}
-                        {cp?.public_name ? ` · ${cp.public_name}` : ''}
-                      </p>
-                      <p className="text-xs text-zinc-500 mt-1 space-x-2">
-                        <span>Created {fmtWhen(b.created_at)}</span>
-                        {b.completed_at ? (
-                          <span>· Completed {fmtWhen(b.completed_at)}</span>
-                        ) : null}
-                        {b.cancelled_at ? (
-                          <span>· Cancelled {fmtWhen(b.cancelled_at)}</span>
-                        ) : null}
-                      </p>
-                      {b.cancellation_reason ? (
-                        <p className="text-sm text-rose-700 mt-2">
-                          Reason: {b.cancellation_reason}
+              <PaginatedItems resetKey="bookings">
+                {bookings.map((b) => {
+                  const cp = carrierById[b.carrier_id]
+                  return (
+                    <div
+                      key={b.id}
+                      className="rounded-2xl border border-zinc-200 px-4 py-4 flex flex-wrap items-start justify-between gap-3"
+                    >
+                      <div>
+                        <p className="font-semibold text-zinc-900 capitalize">
+                          {b.status}
+                          {cp?.public_name ? ` · ${cp.public_name}` : ''}
                         </p>
+                        <p className="text-xs text-zinc-500 mt-1 space-x-2">
+                          <span>Created {fmtWhen(b.created_at)}</span>
+                          {b.completed_at ? (
+                            <span>· Completed {fmtWhen(b.completed_at)}</span>
+                          ) : null}
+                          {b.cancelled_at ? (
+                            <span>· Cancelled {fmtWhen(b.cancelled_at)}</span>
+                          ) : null}
+                        </p>
+                        {b.cancellation_reason ? (
+                          <p className="text-sm text-rose-700 mt-2">
+                            Reason: {b.cancellation_reason}
+                          </p>
+                        ) : null}
+                        <p className="text-[11px] font-mono text-zinc-400 mt-2">
+                          booking #{b.numericId ?? '—'} · {b.id}
+                        </p>
+                      </div>
+                      {b.status === 'confirmed' ? (
+                        <BookingActions
+                          bookingId={b.id}
+                          role="admin"
+                          size="sm"
+                        />
                       ) : null}
-                      <p className="text-[11px] font-mono text-zinc-400 mt-2">
-                        booking #{b.numericId ?? '—'} · {b.id}
-                      </p>
                     </div>
-                    {b.status === 'confirmed' ? (
-                      <BookingActions
-                        bookingId={b.id}
-                        role="admin"
-                        size="sm"
-                      />
-                    ) : null}
-                  </div>
-                )
-              })}
+                  )
+                })}
+              </PaginatedItems>
             </div>
-              )}
-            </PaginatedItems>
           )}
         </Section>
 
@@ -786,37 +783,35 @@ export default async function AdminJobDetailPage({ params }) {
             {!walletTx?.length ? (
               <p className="text-sm text-zinc-400">No wallet rows.</p>
             ) : (
-              <PaginatedItems items={walletTx} resetKey="wallet">
-                {(pageTx) => (
-                  <ul className="space-y-2">
-                    {pageTx.map((tx) => (
-                      <li
-                        key={tx.id}
-                        className="flex items-start justify-between gap-3 text-sm border-b border-zinc-100 pb-2"
-                      >
-                        <div>
-                          <p className="font-medium text-zinc-800 capitalize">
-                            {tx.type?.replace(/_/g, ' ')}
-                          </p>
-                          <p className="text-xs text-zinc-400">
-                            {fmtDay(tx.created_at)}
-                          </p>
-                        </div>
-                        <p
-                          className={`font-semibold tabular-nums ${
-                            tx.type === 'topup'
-                              ? 'text-emerald-600'
-                              : 'text-rose-600'
-                          }`}
-                        >
-                          {tx.type === 'topup' ? '+' : '-'}
-                          {formatMoney(tx.amount)}
+              <div className="space-y-2">
+                <PaginatedItems resetKey="wallet">
+                  {walletTx.map((tx) => (
+                    <div
+                      key={tx.id}
+                      className="flex items-start justify-between gap-3 text-sm border-b border-zinc-100 pb-2"
+                    >
+                      <div>
+                        <p className="font-medium text-zinc-800 capitalize">
+                          {tx.type?.replace(/_/g, ' ')}
                         </p>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </PaginatedItems>
+                        <p className="text-xs text-zinc-400">
+                          {fmtDay(tx.created_at)}
+                        </p>
+                      </div>
+                      <p
+                        className={`font-semibold tabular-nums ${
+                          tx.type === 'topup'
+                            ? 'text-emerald-600'
+                            : 'text-rose-600'
+                        }`}
+                      >
+                        {tx.type === 'topup' ? '+' : '-'}
+                        {formatMoney(tx.amount)}
+                      </p>
+                    </div>
+                  ))}
+                </PaginatedItems>
+              </div>
             )}
           </Section>
 
@@ -828,28 +823,26 @@ export default async function AdminJobDetailPage({ params }) {
             {!conversations?.length ? (
               <p className="text-sm text-zinc-400">No chats yet.</p>
             ) : (
-              <PaginatedItems items={conversations} resetKey="chats">
-                {(pageConvos) => (
-                  <ul className="space-y-2">
-                    {pageConvos.map((c) => {
-                      const cp = carrierById[c.carrier_id]
-                      return (
-                        <li
-                          key={c.id}
-                          className="text-sm flex justify-between gap-2 border-b border-zinc-100 pb-2"
-                        >
-                          <span className="font-medium text-zinc-800">
-                            {cp?.public_name || 'Carrier'}
-                          </span>
-                          <span className="text-xs font-mono text-zinc-400 truncate max-w-[40%]">
-                            {c.id}
-                          </span>
-                        </li>
-                      )
-                    })}
-                  </ul>
-                )}
-              </PaginatedItems>
+              <div className="space-y-2">
+                <PaginatedItems resetKey="chats">
+                  {conversations.map((c) => {
+                    const cp = carrierById[c.carrier_id]
+                    return (
+                      <div
+                        key={c.id}
+                        className="text-sm flex justify-between gap-2 border-b border-zinc-100 pb-2"
+                      >
+                        <span className="font-medium text-zinc-800">
+                          {cp?.public_name || 'Carrier'}
+                        </span>
+                        <span className="text-xs font-mono text-zinc-400 truncate max-w-[40%]">
+                          {c.id}
+                        </span>
+                      </div>
+                    )
+                  })}
+                </PaginatedItems>
+              </div>
             )}
           </Section>
 
@@ -861,25 +854,23 @@ export default async function AdminJobDetailPage({ params }) {
             {!reviews?.length ? (
               <p className="text-sm text-zinc-400">No reviews yet.</p>
             ) : (
-              <PaginatedItems items={reviews} resetKey="reviews">
-                {(pageReviews) => (
-                  <ul className="space-y-3">
-                    {pageReviews.map((r) => (
-                      <li key={r.id} className="text-sm">
-                        <p className="font-semibold text-zinc-900">
-                          {r.rating}/10
-                        </p>
-                        <p className="text-zinc-600 mt-1 leading-relaxed">
-                          {r.comment || 'No comment'}
-                        </p>
-                        <p className="text-xs text-zinc-400 mt-1">
-                          {fmtDay(r.created_at)}
-                        </p>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </PaginatedItems>
+              <div className="space-y-3">
+                <PaginatedItems resetKey="reviews">
+                  {reviews.map((r) => (
+                    <div key={r.id} className="text-sm">
+                      <p className="font-semibold text-zinc-900">
+                        {r.rating}/10
+                      </p>
+                      <p className="text-zinc-600 mt-1 leading-relaxed">
+                        {r.comment || 'No comment'}
+                      </p>
+                      <p className="text-xs text-zinc-400 mt-1">
+                        {fmtDay(r.created_at)}
+                      </p>
+                    </div>
+                  ))}
+                </PaginatedItems>
+              </div>
             )}
           </Section>
         </div>

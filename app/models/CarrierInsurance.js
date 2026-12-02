@@ -11,6 +11,9 @@ const CarrierInsuranceSchema = new mongoose.Schema(
     },
     provider_name: { type: String, default: null },
     coverage_amount: { type: Number, default: null },
+    /** Goods in transit insurer + cover (NZD) */
+    goods_and_transit_provider: { type: String, default: null },
+    goods_and_transit_amount: { type: Number, default: null },
     proof_url: { type: String, default: null },
     proof_key: { type: String, default: null },
     status: {
