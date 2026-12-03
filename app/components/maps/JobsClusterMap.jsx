@@ -43,16 +43,11 @@ export default function JobsClusterMap({
           id: String(j.id),
           lat: Number(j.pickup_lat),
           lng: Number(j.pickup_lng),
-          href: `${linkPrefix}/${j.id}`,
-          popupHtml: `<strong class="capitalize">${String(j.type || 'Job').replace(/_/g, ' ')}</strong><br/><span>Host: ${
-            j.pickup_address || 'Pickup'
-          }</span><br/><span style="color:#64748b">Destination: ${
-            j.delivery_address || 'Delivery'
-          }</span>${
-            j.address_redacted
-              ? '<br/><span style="color:#b45309;font-size:11px">City-level until quote accepted</span>'
-              : ''
-          }`,
+          href: linkPrefix + '/' + encodeURIComponent(String(j.id)),
+          type: String(j.type || 'Job').replace(/_/g, ' '),
+          pickup: j.pickup_address || 'Pickup',
+          delivery: j.delivery_address || 'Delivery',
+          addressRedacted: j.address_redacted,
         })),
     [jobs, linkPrefix],
   )
@@ -87,9 +82,27 @@ export default function JobsClusterMap({
 
     for (const m of markers) {
       const marker = L.marker([m.lat, m.lng])
-      marker.bindPopup(
-        `${m.popupHtml}<p style="margin-top:8px"><a href="${m.href}" style="color:#0f766e;font-weight:600">Open job →</a></p>`,
-      )
+      const popup = document.createElement('div')
+      const title = document.createElement('strong')
+      title.textContent = m.type
+      popup.append(title)
+
+      for (const label of ['Host: ' + m.pickup, 'Destination: ' + m.delivery]) {
+        const line = document.createElement('div')
+        line.textContent = label
+        popup.append(line)
+      }
+      if (m.addressRedacted) {
+        const note = document.createElement('div')
+        note.textContent = 'Approximate location until quote accepted'
+        popup.append(note)
+      }
+
+      const link = document.createElement('a')
+      link.href = m.href
+      link.textContent = 'Open job'
+      popup.append(link)
+      marker.bindPopup(popup)
       cluster.addLayer(marker)
     }
 

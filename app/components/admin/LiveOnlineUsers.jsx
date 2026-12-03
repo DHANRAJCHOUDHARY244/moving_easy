@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { apiGet } from '@/lib/api'
+import { apiGet } from '@/lib/api/client'
 import { getSocket } from '@/lib/socket-client'
 import { useRealtime } from '@/components/realtime/RealtimeProvider'
 

@@ -129,10 +129,16 @@ function LoginForm() {
   }, [verifyEmail, setValue])
 
   function safeRedirect(requested, fallback) {
-    if (requested && requested.startsWith('/') && !requested.startsWith('//')) {
-      return requested
+    if (!requested?.startsWith('/')) return fallback
+    try {
+      const target = new URL(requested, window.location.origin)
+      if (target.origin !== window.location.origin) return fallback
+      const section = target.pathname.split('/')[1]
+      if (section !== 'admin' && section !== 'dashboard') return fallback
+      return target.href
+    } catch {
+      return fallback
     }
-    return fallback
   }
 
   async function onSubmit(data) {

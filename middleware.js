@@ -16,6 +16,7 @@ async function readAccess(request) {
   if (!token || !secret) return null
   try {
     const { payload } = await jwtVerify(token, secret, { algorithms: ['HS256'] })
+    if (payload.purpose !== undefined) return null
     return {
       userId: payload.sub,
       role: payload.role || 'customer',
