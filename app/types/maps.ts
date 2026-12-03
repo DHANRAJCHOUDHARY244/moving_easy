@@ -182,6 +182,14 @@ export interface LeafletMapProps {
   showDuration?: boolean
 
   /**
+   * Render green/red pickup & delivery pins. Set false for live tracking
+   * maps that already supply their own markers.
+   *
+   * @default true
+   */
+  showEndpointMarkers?: boolean
+
+  /**
    * Optional additional CSS classes applied to the map container.
    */
   className?: string

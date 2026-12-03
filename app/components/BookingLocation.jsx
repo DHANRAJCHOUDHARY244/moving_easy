@@ -3,11 +3,127 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { apiDelete, apiGet, apiPatch, apiPost } from '@/lib/api/client'
 import { LeafletMap } from '@/components/maps'
-import { formatDistance, formatDuration } from '@/types/routing'
+import { formatDuration } from '@/types/routing'
 
-const UPDATE_INTERVAL_MS = 8_000
-const FRESH_FOR_MS = 45_000
+const UPDATE_INTERVAL_MS = 5_000
+const FRESH_FOR_MS = 20_000
 const MAX_TRANSIENT_ERRORS = 5
+
+const PROXIMITY_LABELS = {
+  en_route: 'En route',
+  approaching: 'Approaching',
+  nearby: 'Nearby',
+  arrived: 'Arrived',
+}
+
+function formatKmPrecise(meters) {
+  if (meters == null || !Number.isFinite(meters)) return null
+  if (meters >= 1000) {
+    const km = meters / 1000
+    return `${km >= 10 ? km.toFixed(0) : km.toFixed(1)} km`
+  }
+  return `${Math.round(meters)} m`
+}
+
+function ProximityPanel({ proximity, eta, role = 'customer', stale = false }) {
+  if (!proximity || stale) return null
+
+  const stopLabel = proximity.stop === 'delivery' ? 'delivery' : 'pickup'
+  const status = proximity.status || 'en_route'
+  const arrived = !!proximity.arrived || status === 'arrived'
+  const distanceLabel = formatKmPrecise(proximity.distanceMeters)
+  const etaLabel = formatSeconds(proximity.durationSeconds ?? eta?.durationSeconds)
+  const progress = Math.max(0, Math.min(100, Number(proximity.progressPercent) || 0))
+  const isCarrier = role === 'carrier'
+
+  const shell = isCarrier
+    ? 'border-teal-700 bg-teal-900/80 text-teal-50'
+    : 'border-sky-200 bg-white text-sky-950'
+  const barTrack = isCarrier ? 'bg-teal-950' : 'bg-sky-100'
+  const barFill = arrived
+    ? 'bg-emerald-500'
+    : isCarrier
+      ? 'bg-amber-400'
+      : 'bg-sky-600'
+  const badge = arrived
+    ? 'bg-emerald-500 text-white'
+    : status === 'nearby'
+      ? 'bg-amber-400 text-amber-950'
+      : status === 'approaching'
+        ? isCarrier
+          ? 'bg-teal-700 text-teal-50'
+          : 'bg-sky-200 text-sky-900'
+        : isCarrier
+          ? 'bg-teal-800 text-teal-100'
+          : 'bg-slate-100 text-slate-700'
+
+  return (
+    <div className={`mt-3 rounded-xl border p-3 ${shell}`}>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-wide opacity-80">
+            {arrived ? `At ${stopLabel}` : `Distance to ${stopLabel}`}
+          </p>
+          <p className="mt-1 text-3xl font-bold tracking-tight tabular-nums">
+            {arrived ? '0 m' : distanceLabel || '—'}
+          </p>
+          <p className="mt-1 text-xs opacity-80">
+            {arrived
+              ? isCarrier
+                ? stopLabel === 'pickup'
+                  ? 'You have arrived — mark picked up when the load is on the truck.'
+                  : 'You have arrived — mark the job complete after delivery.'
+                : stopLabel === 'pickup'
+                  ? 'Your mover has arrived at pickup.'
+                  : 'Your mover has arrived at delivery.'
+              : [
+                  etaLabel ? `${etaLabel} away` : null,
+                  proximity.roadDistanceMeters != null
+                    ? 'road distance'
+                    : 'straight-line estimate',
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+          </p>
+        </div>
+        <span
+          className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide ${badge}`}
+        >
+          {PROXIMITY_LABELS[status] || status}
+        </span>
+      </div>
+
+      <div className={`mt-3 h-2 overflow-hidden rounded-full ${barTrack}`}>
+        <div
+          className={`h-full rounded-full transition-[width] duration-500 ${barFill}`}
+          style={{ width: `${progress}%` }}
+        />
+      </div>
+      <p className="mt-1.5 text-[11px] opacity-70">
+        {arrived ? 'Trip leg complete' : `${progress}% of the way there`}
+      </p>
+
+      {eta && !arrived ? (
+        <p className="mt-2 text-xs opacity-80">
+          ETA{' '}
+          {[eta.earliestAt, eta.latestAt]
+            .map((time) =>
+              new Date(time).toLocaleTimeString('en-NZ', {
+                hour: 'numeric',
+                minute: '2-digit',
+                timeZone: 'Pacific/Auckland',
+              }),
+            )
+            .join(' – ')}{' '}
+          NZ
+          {eta.delayMinutes > 0
+            ? ` · ~${eta.delayMinutes} min later than first estimate`
+            : ''}
+        </p>
+      ) : null}
+    </div>
+  )
+}
 
 function storageKey(endpoint) {
   return `me:live-location:${endpoint}`
@@ -95,11 +211,6 @@ async function getInitialPosition() {
   }
 }
 
-function formatMeters(m) {
-  if (m == null || !Number.isFinite(m)) return null
-  return formatDistance(m)
-}
-
 function formatSeconds(s) {
   if (s == null || !Number.isFinite(s)) return null
   return formatDuration(s)
@@ -112,10 +223,17 @@ function LiveTrackingMap({
   destLng,
   destLabel,
   leg,
+  proximity,
   stale,
   carrierLabel,
   tone = 'customer',
 }) {
+  const hasDest =
+    typeof destLat === 'number' &&
+    Number.isFinite(destLat) &&
+    typeof destLng === 'number' &&
+    Number.isFinite(destLng)
+
   const markers = useMemo(() => {
     const list = [
       {
@@ -124,12 +242,7 @@ function LiveTrackingMap({
         popup: stale ? `${carrierLabel} (last known)` : carrierLabel,
       },
     ]
-    if (
-      typeof destLat === 'number' &&
-      Number.isFinite(destLat) &&
-      typeof destLng === 'number' &&
-      Number.isFinite(destLng)
-    ) {
+    if (hasDest) {
       list.push({
         id: 'destination',
         position: { lat: destLat, lng: destLng },
@@ -137,31 +250,41 @@ function LiveTrackingMap({
       })
     }
     return list
-  }, [latitude, longitude, destLat, destLng, destLabel, stale, carrierLabel])
+  }, [
+    latitude,
+    longitude,
+    destLat,
+    destLng,
+    destLabel,
+    stale,
+    carrierLabel,
+    hasDest,
+  ])
 
-  const pickup = useMemo(
-    () =>
-      Number.isFinite(latitude) && Number.isFinite(longitude)
-        ? {
-            address: carrierLabel,
-            latitude,
-            longitude,
-          }
-        : null,
-    [latitude, longitude, carrierLabel],
-  )
-
+  // Only pass destination as delivery pin — carrier stays a plain marker so
+  // we don't double-render green/red job pins on top of live tracking.
   const delivery = useMemo(
     () =>
-      Number.isFinite(destLat) && Number.isFinite(destLng)
+      hasDest
         ? {
             address: destLabel || 'Destination',
             latitude: destLat,
             longitude: destLng,
           }
         : null,
-    [destLat, destLng, destLabel],
+    [hasDest, destLat, destLng, destLabel],
   )
+
+  // Exact position for the carrier pin; rounded origin for route fetch so
+  // 5s GPS ticks don't spam OSRM (~110 m grid).
+  const pickup = useMemo(() => {
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null
+    return {
+      address: carrierLabel,
+      latitude: Math.round(latitude * 1000) / 1000,
+      longitude: Math.round(longitude * 1000) / 1000,
+    }
+  }, [latitude, longitude, carrierLabel])
 
   const initialRoute = useMemo(() => {
     if (!leg?.coordinates?.length) return null
@@ -174,9 +297,16 @@ function LiveTrackingMap({
     }
   }, [leg])
 
+  const distanceChip =
+    proximity && !stale
+      ? proximity.arrived
+        ? 'Arrived'
+        : formatKmPrecise(proximity.distanceMeters)
+      : null
+
   return (
     <div
-      className={`mt-3 h-64 overflow-hidden rounded-xl border ${
+      className={`relative mt-3 h-72 overflow-hidden rounded-xl border ${
         tone === 'carrier' ? 'border-teal-700' : 'border-sky-200'
       }`}
     >
@@ -187,12 +317,29 @@ function LiveTrackingMap({
         markers={markers}
         pickup={pickup}
         delivery={delivery}
-        showRoute={!!initialRoute}
+        showRoute={!!pickup && !!delivery}
         initialRoute={initialRoute}
-        showDistance={!!initialRoute}
-        showDuration={!!initialRoute}
+        showEndpointMarkers={false}
+        showDistance
+        showDuration
         scrollWheelZoom={false}
       />
+      {distanceChip ? (
+        <div
+          className={`pointer-events-none absolute right-3 top-3 z-[1000] rounded-xl px-3 py-2 text-sm font-bold shadow-lg ${
+            tone === 'carrier'
+              ? 'bg-amber-400 text-teal-950'
+              : 'bg-sky-700 text-white'
+          }`}
+        >
+          {distanceChip}
+          {!proximity?.arrived && proximity?.durationSeconds != null ? (
+            <span className="mt-0.5 block text-[10px] font-semibold opacity-90">
+              {formatSeconds(proximity.durationSeconds)} away
+            </span>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   )
 }
@@ -204,6 +351,7 @@ function CarrierLocation({ endpoint, destination }) {
   const [selfPos, setSelfPos] = useState(null)
   const [leg, setLeg] = useState(null)
   const [eta, setEta] = useState(null)
+  const [proximity, setProximity] = useState(null)
   const operation = useRef(null)
   const watchId = useRef(null)
   const errorCount = useRef(0)
@@ -239,6 +387,7 @@ function CarrierLocation({ endpoint, destination }) {
       if (!mounted.current) return
       setLeg(data.leg || null)
       setEta(data.eta || null)
+      setProximity(data.proximity || null)
       if (data.location) {
         setSelfPos({
           latitude: data.location.latitude,
@@ -282,7 +431,7 @@ function CarrierLocation({ endpoint, destination }) {
         const pos = await new Promise((resolve, reject) => {
           navigator.geolocation.getCurrentPosition(resolve, reject, {
             enableHighAccuracy: true,
-            maximumAge: 8_000,
+            maximumAge: 5_000,
             timeout: 12_000,
           })
         })
@@ -425,6 +574,7 @@ function CarrierLocation({ endpoint, destination }) {
           setSelfPos(null)
           setLeg(null)
           setEta(null)
+          setProximity(null)
           setBusy(false)
         }
       }
@@ -521,24 +671,12 @@ function CarrierLocation({ endpoint, destination }) {
           </li>
         </ol>
       ) : null}
-      {(eta || leg) && (
-        <div className="mt-3 rounded-xl border border-teal-700 bg-teal-900/80 p-3 text-teal-50">
-          <p className="font-semibold">
-            Drive to {leg?.stop === 'delivery' || eta?.stop === 'delivery'
-              ? 'delivery'
-              : 'pickup'}
-          </p>
-          <p className="mt-1 text-sm">
-            {[
-              formatSeconds(leg?.durationSeconds ?? eta?.durationSeconds),
-              formatMeters(leg?.distanceMeters ?? eta?.distanceMeters),
-            ]
-              .filter(Boolean)
-              .join(' · ') || 'Calculating route…'}
-            {leg?.snapped ? ' · snapped to road' : ''}
-          </p>
-        </div>
-      )}
+      <ProximityPanel
+        proximity={proximity}
+        eta={eta}
+        role="carrier"
+        stale={false}
+      />
       {selfPos && (
         <LiveTrackingMap
           latitude={selfPos.latitude}
@@ -547,6 +685,7 @@ function CarrierLocation({ endpoint, destination }) {
           destLng={dest.lng}
           destLabel={dest.label}
           leg={leg}
+          proximity={proximity}
           stale={false}
           carrierLabel="You"
           tone="carrier"
@@ -560,6 +699,7 @@ function CustomerLocation({ endpoint, destination }) {
   const [location, setLocation] = useState(null)
   const [eta, setEta] = useState(null)
   const [leg, setLeg] = useState(null)
+  const [proximity, setProximity] = useState(null)
   const [message, setMessage] = useState('Checking for a location update…')
 
   useEffect(() => {
@@ -581,6 +721,7 @@ function CustomerLocation({ endpoint, destination }) {
         )
         setEta(data.eta?.latestAt > Date.now() ? data.eta : null)
         setLeg(data.leg || null)
+        setProximity(data.proximity || null)
         setMessage('')
       } catch (error) {
         if (cancelled) return
@@ -588,6 +729,7 @@ function CustomerLocation({ endpoint, destination }) {
           setLocation(null)
           setEta(null)
           setLeg(null)
+          setProximity(null)
           setMessage('Location sharing is unavailable for this booking.')
           return
         }
@@ -610,7 +752,8 @@ function CustomerLocation({ endpoint, destination }) {
   }, [endpoint])
 
   const stale = location?.stale
-  const stop = leg?.stop || eta?.stop || destination?.stop || 'pickup'
+  const stop =
+    proximity?.stop || leg?.stop || eta?.stop || destination?.stop || 'pickup'
   const destLat =
     stop === 'delivery' ? destination?.deliveryLat : destination?.pickupLat
   const destLng =
@@ -634,45 +777,12 @@ function CustomerLocation({ endpoint, destination }) {
               )} m accuracy`
             : 'Waiting for your mover to start sharing location.')}
       </p>
-      {(eta || leg) && !stale && (
-        <div className="mt-3 rounded-xl border border-sky-200 bg-white p-3 text-sky-950">
-          <p className="font-semibold">
-            ETA to {stop === 'pickup' ? 'pickup' : 'delivery'}
-          </p>
-          {eta && (
-            <p>
-              {[eta.earliestAt, eta.latestAt]
-                .map((time) =>
-                  new Date(time).toLocaleTimeString('en-NZ', {
-                    hour: 'numeric',
-                    minute: '2-digit',
-                    timeZone: 'Pacific/Auckland',
-                  }),
-                )
-                .join(' – ')}{' '}
-              NZ time
-            </p>
-          )}
-          <p className="mt-1 text-sm">
-            {[
-              formatSeconds(leg?.durationSeconds ?? eta?.durationSeconds),
-              formatMeters(leg?.distanceMeters ?? eta?.distanceMeters),
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-            {leg?.snapped ? ' · road-snapped GPS' : ''}
-          </p>
-          <p className="mt-1 text-xs text-slate-500">
-            Road estimate only — traffic can change arrival time.
-          </p>
-          {eta?.delayMinutes > 0 && (
-            <p role="status" className="mt-2 font-semibold text-amber-900">
-              Arrival is estimated to be about {eta.delayMinutes} minutes later
-              than the first estimate for this leg.
-            </p>
-          )}
-        </div>
-      )}
+      <ProximityPanel
+        proximity={proximity}
+        eta={eta}
+        role="customer"
+        stale={!!stale}
+      />
       {location && (
         <LiveTrackingMap
           latitude={location.latitude}
@@ -681,6 +791,7 @@ function CustomerLocation({ endpoint, destination }) {
           destLng={destLng}
           destLabel={stop === 'pickup' ? 'Pickup' : 'Delivery'}
           leg={leg}
+          proximity={proximity}
           stale={!!stale}
           carrierLabel="Carrier"
           tone="customer"

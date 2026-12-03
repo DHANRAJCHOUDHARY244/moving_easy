@@ -46,6 +46,7 @@ interface LeafletMapInnerProps {
   showRoute: boolean
   showDistance: boolean
   showDuration: boolean
+  showEndpointMarkers: boolean
   showZoomControl: boolean
   scrollWheelZoom: boolean
   interactive: boolean
@@ -150,6 +151,7 @@ const LeafletMapInner = memo(function LeafletMapInner({
   showRoute,
   showDistance,
   showDuration,
+  showEndpointMarkers = true,
   showZoomControl,
   scrollWheelZoom,
   interactive,
@@ -171,11 +173,13 @@ const LeafletMapInner = memo(function LeafletMapInner({
         <MapMarker key={marker.id} marker={marker} />
       ))}
 
-      {/* Pickup pin */}
-      {pickup ? <PickupMarker location={pickup} /> : null}
-
-      {/* Delivery pin */}
-      {delivery ? <DeliveryMarker location={delivery} /> : null}
+      {/* Pickup / delivery pins — optional when live tracking supplies its own */}
+      {showEndpointMarkers && pickup ? (
+        <PickupMarker location={pickup} />
+      ) : null}
+      {showEndpointMarkers && delivery ? (
+        <DeliveryMarker location={delivery} />
+      ) : null}
 
       {/* Auto-fit bounds when locations change */}
       <MapBoundsUpdater pickup={pickup} delivery={delivery} />

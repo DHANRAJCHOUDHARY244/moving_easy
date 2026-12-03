@@ -37,6 +37,10 @@ export function useRoute(
       isValidLatLng({ lat: delivery.latitude, lng: delivery.longitude }),
   )
 
+  const initialKey = initialRoute?.coordinates?.length
+    ? `${initialRoute.coordinates.length}:${initialRoute.distanceMeters}:${initialRoute.durationSeconds}`
+    : ''
+
   useEffect(() => {
     if (initialRoute?.coordinates?.length) {
       setRoute(initialRoute)
@@ -90,6 +94,8 @@ export function useRoute(
       window.clearTimeout(timer)
       controller.abort()
     }
+    // initialKey tracks server leg updates without depending on object identity
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     hasValidLocations,
     pickup?.latitude,
@@ -98,7 +104,7 @@ export function useRoute(
     delivery?.longitude,
     apiKey,
     apiUrl,
-    initialRoute,
+    initialKey,
   ])
 
   if (!hasValidLocations && !initialRoute) {

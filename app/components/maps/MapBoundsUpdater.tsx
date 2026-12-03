@@ -73,11 +73,12 @@ function MapBoundsUpdater({ pickup, delivery }: MapBoundsUpdaterProps) {
     const pickupLatLng = toLatLng(pickup)
     const deliveryLatLng = toLatLng(delivery)
 
-    // Build a stable key so we skip duplicate updates
-    const key = [
-      pickupLatLng?.toString() ?? '',
-      deliveryLatLng?.toString() ?? '',
-    ].join('|')
+    // Round ~110 m so live GPS ticks don't constantly re-fit the viewport
+    const round = (ll: L.LatLngExpression | null) => {
+      if (!ll || !Array.isArray(ll)) return ''
+      return `${Number(ll[0]).toFixed(3)},${Number(ll[1]).toFixed(3)}`
+    }
+    const key = `${round(pickupLatLng)}|${round(deliveryLatLng)}`
 
     if (key === prevRef.current) return
     prevRef.current = key

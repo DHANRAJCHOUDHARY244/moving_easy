@@ -1,9 +1,11 @@
 /**
  * Barrel export for the maps component system.
  *
- * Usage:
+ * Only SSR-safe entry points live here. Marker / polyline internals import
+ * `react-leaflet` and must stay behind `LeafletMap`’s `dynamic(..., { ssr: false })`.
+ *
  * ```tsx
- * import { LeafletMap, PickupMarker, DeliveryMarker } from '@/components/maps'
+ * import { LeafletMap } from '@/components/maps'
  * import type { Location, MapMarker } from '@/types/maps'
  * ```
  *
@@ -11,6 +13,3 @@
  */
 
 export { default as LeafletMap } from './LeafletMap'
-export { default as MapMarker } from './MapMarker'
-export { default as PickupMarker } from './PickupMarker'
-export { default as DeliveryMarker } from './DeliveryMarker'
