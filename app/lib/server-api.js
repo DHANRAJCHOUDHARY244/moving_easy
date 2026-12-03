@@ -49,7 +49,12 @@ export async function serverApiJson(path, init = {}) {
     }
   }
   if (!res.ok) {
-    const err = new Error(data?.error || data?.message || `HTTP ${res.status}`)
+    const msg =
+      data?.error?.message ||
+      (typeof data?.error === 'string' ? data.error : null) ||
+      data?.message ||
+      `HTTP ${res.status}`
+    const err = new Error(msg)
     err.status = res.status
     err.data = data
     throw err

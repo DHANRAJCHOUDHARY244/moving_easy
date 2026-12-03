@@ -36,6 +36,52 @@ import RouteMismatchChip from '@/components/maps/RouteMismatchChip'
 
 export const dynamic = 'force-dynamic'
 
+function UnavailableJobCard({ reason, job, message }) {
+  const title =
+    reason === 'cancelled'
+      ? 'This job was cancelled'
+      : reason === 'lost_to_other'
+        ? 'Another carrier was selected'
+        : 'This job isn’t available'
+
+  const body =
+    reason === 'cancelled'
+      ? 'This job was cancelled. You can’t access it anymore.'
+      : reason === 'lost_to_other'
+        ? 'Another carrier was selected for this job. You can’t access it.'
+        : message ||
+          'This job is no longer available in the marketplace. You can’t access it.'
+
+  const routeHint =
+    job?.pickup_address || job?.delivery_address
+      ? [job.pickup_address, job.delivery_address].filter(Boolean).join(' → ')
+      : null
+
+  return (
+    <div className="mx-auto max-w-lg px-4 py-24 text-center">
+      <h1 className="mb-3 text-2xl font-bold text-slate-900">{title}</h1>
+      <p className="text-slate-500">{body}</p>
+      {routeHint && (
+        <p className="mt-3 text-sm text-slate-400">{routeHint}</p>
+      )}
+      <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+        <a
+          href="/dashboard/carrier/quotes"
+          className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700"
+        >
+          Back to quotes
+        </a>
+        <a
+          href="/dashboard/carrier/jobs"
+          className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+        >
+          Browse jobs
+        </a>
+      </div>
+    </div>
+  )
+}
+
 function BookingCard({ booking }) {
   if (booking.status === 'confirmed') {
     return (
@@ -109,6 +155,14 @@ export default async function CarrierJobDetailPage({ params }) {
     if (err.status === 404) {
       return <p className="py-20 text-center text-slate-400">Job not found.</p>
     }
+    if (err.status === 403) {
+      return (
+        <UnavailableJobCard
+          reason="closed"
+          message={err.message}
+        />
+      )
+    }
     throw err
   }
 
@@ -139,6 +193,15 @@ export default async function CarrierJobDetailPage({ params }) {
           </div>
         )}
       </div>
+    )
+  }
+
+  if (pageData.unavailable) {
+    return (
+      <UnavailableJobCard
+        reason={pageData.unavailableReason || 'closed'}
+        job={pageData.job}
+      />
     )
   }
 

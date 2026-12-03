@@ -20,6 +20,7 @@ import {
 } from 'lucide-react'
 import { serverApiJson } from '@/lib/server-api'
 import BookingActions from '@/components/BookingActions'
+import RefundRequestActions from '../../transactions/RefundRequestActions'
 import JobRouteWithNav from '@/components/jobs/JobRouteWithNav'
 import {
   formatMoney,
@@ -150,6 +151,7 @@ export default async function AdminJobDetailPage({ params }) {
   const quotes = pageData.quotes ?? []
   const bookings = pageData.bookings ?? []
   const walletTx = pageData.walletTx ?? []
+  const pendingRefunds = pageData.pendingRefunds ?? []
   const conversations = pageData.conversations ?? []
   const reviews = pageData.reviews ?? []
   const carrierById = pageData.carrierById ?? {}
@@ -709,6 +711,27 @@ export default async function AdminJobDetailPage({ params }) {
               <Wallet size={14} />
               <span className="text-xs">Fee rows for this job</span>
             </div>
+            {pendingRefunds?.length > 0 && (
+              <div className="mb-4 space-y-3 rounded-xl border border-amber-200 bg-amber-50/80 p-3">
+                <p className="text-xs font-semibold text-amber-900">
+                  Pending fee refunds
+                </p>
+                {pendingRefunds.map((req) => (
+                  <div
+                    key={req.id}
+                    className="flex flex-col gap-2 border-b border-amber-100 pb-3 last:border-0 last:pb-0"
+                  >
+                    <p className="text-sm text-amber-950">
+                      {formatMoney(req.amount)} awaiting approval
+                    </p>
+                    {req.reason && (
+                      <p className="text-xs text-amber-800/80">{req.reason}</p>
+                    )}
+                    <RefundRequestActions requestId={req.id} />
+                  </div>
+                ))}
+              </div>
+            )}
             {!walletTx?.length ? (
               <p className="text-sm text-zinc-400">No wallet rows.</p>
             ) : (
@@ -729,12 +752,14 @@ export default async function AdminJobDetailPage({ params }) {
                       </div>
                       <p
                         className={`font-semibold tabular-nums ${
-                          tx.type === 'topup'
+                          tx.type === 'topup' || tx.type === 'fee_refund'
                             ? 'text-emerald-600'
                             : 'text-rose-600'
                         }`}
                       >
-                        {tx.type === 'topup' ? '+' : '-'}
+                        {tx.type === 'topup' || tx.type === 'fee_refund'
+                          ? '+'
+                          : '-'}
                         {formatMoney(tx.amount)}
                       </p>
                     </div>

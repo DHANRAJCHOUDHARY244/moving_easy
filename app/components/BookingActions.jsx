@@ -117,9 +117,13 @@ function CancelModal({ bookingId, role, onClose }) {
   const { busy, error, run } = useBookingAction(bookingId, role, 'cancel', onClose)
 
   const save = () =>
-    run({ reason, reopen: role === 'carrier' ? true : reopen }, (data) =>
-      data.reopened ? 'Booking cancelled — the request is open again' : 'Booking cancelled',
-    )
+    run({ reason, reopen: role === 'carrier' ? true : reopen }, (data) => {
+      if (data.reopened) return 'Booking cancelled — the request is open again'
+      if (Number(data.fee_refund_pending) > 0) {
+        return 'Booking cancelled — fee refund awaiting admin approval'
+      }
+      return 'Booking cancelled'
+    })
 
   return (
     <Modal title="Cancel this booking?" onClose={onClose}>

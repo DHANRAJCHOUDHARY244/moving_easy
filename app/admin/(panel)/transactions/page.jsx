@@ -6,17 +6,23 @@ import {
   AdminOpsPrimaryButton,
   AdminOpsShell,
 } from '../_ui/AdminOpsChrome'
+import RefundRequestActions from './RefundRequestActions'
+import Link from 'next/link'
 
 const TYPE_STYLES = {
   topup: 'bg-emerald-100 text-emerald-800 ring-emerald-200',
   fee_deduction: 'bg-rose-100 text-rose-700 ring-rose-200',
-  refund: 'bg-sky-100 text-sky-800 ring-sky-200',
+  fee_refund: 'bg-sky-100 text-sky-800 ring-sky-200',
 }
 
 const TYPE_LABELS = {
   topup: 'Top-up',
   fee_deduction: 'Platform fee',
-  refund: 'Refund',
+  fee_refund: 'Fee refund',
+}
+
+function isCredit(type) {
+  return type === 'topup' || type === 'fee_refund'
 }
 
 export default async function AdminTransactionsPage({ searchParams }) {
@@ -35,6 +41,9 @@ export default async function AdminTransactionsPage({ searchParams }) {
   pageSize = data.pageSize ?? pageSize
   const totalTopups = data.totalTopups ?? 0
   const totalFees = data.totalFees ?? 0
+  const totalRefunds = data.totalRefunds ?? 0
+  const pendingRefundCount = data.pendingRefundCount ?? 0
+  const pendingRefunds = data.pendingRefunds ?? []
   const total = data.total ?? 0
   const transactions = data.transactions ?? []
 
@@ -43,14 +52,58 @@ export default async function AdminTransactionsPage({ searchParams }) {
       <AdminOpsHero
         eyebrow="Wallet ledger"
         title="Transactions"
-        description="A clear view of top-ups, platform fees, and refunds across carrier wallets."
+        description="Top-ups, platform fees, and fee refunds. Pending refunds need admin approval after a booking is cancelled."
         stats={[
           { label: 'Top-ups', value: `$${totalTopups.toFixed(0)}` },
           { label: 'Fees', value: `$${totalFees.toFixed(0)}` },
-          { label: 'Rows', value: total },
-          { label: 'Page', value: page },
+          { label: 'Refunds', value: `$${totalRefunds.toFixed(0)}` },
+          { label: 'Pending', value: pendingRefundCount },
         ]}
       />
+
+      {pendingRefunds.length > 0 && (
+        <AdminOpsPanel
+          title="Pending fee refunds"
+          className="mb-5"
+          action={
+            <span className="text-sm text-amber-700">
+              {pendingRefundCount} awaiting approval
+            </span>
+          }
+        >
+          <div className="space-y-3">
+            {pendingRefunds.map((req) => (
+              <div
+                key={req.id}
+                className="flex flex-col gap-3 rounded-xl border border-amber-100 bg-amber-50/60 p-4 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="min-w-0">
+                  <p className="font-semibold text-slate-900">
+                    ${Number(req.amount).toFixed(2)}{' '}
+                    <span className="font-normal text-slate-600">
+                      · {req.carrier_name || 'Carrier'}
+                    </span>
+                  </p>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    {req.reason || 'Booking cancelled'} ·{' '}
+                    {req.job_id ? (
+                      <Link
+                        href={`/admin/jobs/${req.job_id}`}
+                        className="text-teal-700 underline-offset-2 hover:underline"
+                      >
+                        View job
+                      </Link>
+                    ) : (
+                      'No job'
+                    )}
+                  </p>
+                </div>
+                <RefundRequestActions requestId={req.id} />
+              </div>
+            ))}
+          </div>
+        </AdminOpsPanel>
+      )}
 
       <AdminOpsPanel
         title="Page size"
@@ -74,7 +127,7 @@ export default async function AdminTransactionsPage({ searchParams }) {
           </form>
         }
       >
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
           <div className="rounded-xl border border-emerald-100 bg-emerald-50/70 p-4">
             <p className="text-2xl font-bold text-emerald-700">
               ${totalTopups.toFixed(2)}
@@ -86,6 +139,12 @@ export default async function AdminTransactionsPage({ searchParams }) {
               ${totalFees.toFixed(2)}
             </p>
             <p className="mt-1 text-sm text-slate-500">Platform fees</p>
+          </div>
+          <div className="rounded-xl border border-sky-100 bg-sky-50/70 p-4">
+            <p className="text-2xl font-bold text-sky-700">
+              ${totalRefunds.toFixed(2)}
+            </p>
+            <p className="mt-1 text-sm text-slate-500">Fee refunds</p>
           </div>
           <div className="rounded-xl border border-teal-100 bg-teal-50/50 p-4">
             <p className="text-2xl font-bold text-teal-800">{total}</p>
@@ -117,10 +176,10 @@ export default async function AdminTransactionsPage({ searchParams }) {
                   </span>
                   <span
                     className={`font-bold tabular-nums ${
-                      tx.type === 'topup' ? 'text-emerald-600' : 'text-rose-500'
+                      isCredit(tx.type) ? 'text-emerald-600' : 'text-rose-500'
                     }`}
                   >
-                    {tx.type === 'topup' ? '+' : '-'}$
+                    {isCredit(tx.type) ? '+' : '-'}$
                     {Number(tx.amount).toFixed(2)}
                   </span>
                 </div>
@@ -195,12 +254,12 @@ export default async function AdminTransactionsPage({ searchParams }) {
                       <td className="px-5 py-4 text-right">
                         <span
                           className={`font-bold ${
-                            tx.type === 'topup'
+                            isCredit(tx.type)
                               ? 'text-emerald-600'
                               : 'text-rose-500'
                           }`}
                         >
-                          {tx.type === 'topup' ? '+' : '-'}$
+                          {isCredit(tx.type) ? '+' : '-'}$
                           {Number(tx.amount).toFixed(2)}
                         </span>
                       </td>
