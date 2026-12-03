@@ -1,18 +1,19 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { Shield, UserCog, Ban, CheckCircle2 } from 'lucide-react'
-import { apiPost, ApiError } from '@/lib/api/client'
+import { apiDelete, apiPost, ApiError } from '@/lib/api/client'
 
 export default function MemberActions({
   memberId,
   role,
   isAdmin,
   isSuperadmin = false,
-  isActive = true,
+  isActive: initialActive = true,
   canManageAdmin = false,
+  canManageLifecycle = false,
   embedded = false,
 }) {
   const router = useRouter()
@@ -21,10 +22,13 @@ export default function MemberActions({
   const [reason, setReason] = useState('')
   const [loading, setLoading] = useState(false)
 
-  useEffect(() => {
-    setRoleValue(role || 'customer')
-    setAdminValue(!!isAdmin)
-  }, [role, isAdmin])
+  const dialog = useRef(null)
+  const [isActive, setIsActive] = useState(initialActive)
+
+  function openConfirmation() {
+    setReason('')
+    dialog.current?.showModal()
+  }
 
   async function saveRole() {
     setLoading(true)
@@ -51,12 +55,32 @@ export default function MemberActions({
         is_active: next,
         reason: next ? undefined : reason,
       })
+      setIsActive(next)
+      dialog.current?.close()
       toast.success(next ? 'User activated' : 'User deactivated')
       router.refresh()
     } catch (e) {
       toast.error(e instanceof ApiError ? e.data?.error || e.message : 'Network error')
     }
     setLoading(false)
+  }
+
+  async function deleteMember() {
+    setLoading(true)
+    try {
+      await apiDelete('/api/admin/members/' + encodeURIComponent(memberId))
+      dialog.current?.close()
+      toast.success('User deleted')
+      router.replace('/admin/members')
+      router.refresh()
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Could not delete the account')
+      if (err.status === 409 || err.status === 404) {
+        dialog.current?.close()
+        router.refresh()
+      }
+      setLoading(false)
+    }
   }
 
   const dirty =
@@ -160,7 +184,7 @@ export default function MemberActions({
       </div>
 
       {/* Lifecycle */}
-      {!isSuperadmin && (
+      {canManageLifecycle && (
         <div className="rounded-xl border border-zinc-200 bg-zinc-50/60 p-4 space-y-3">
           <div className="flex items-start gap-2">
             <span className="mt-0.5 flex h-8 w-8 items-center justify-center rounded-lg bg-white border border-zinc-200 text-zinc-700">
@@ -174,34 +198,63 @@ export default function MemberActions({
             </div>
           </div>
 
-          {isActive ? (
-            <div className="space-y-2">
-              <label className="block text-xs font-semibold text-zinc-600">
-                Deactivation reason
+          <div className="flex flex-wrap gap-2">
+            {!isActive && (
+              <button
+                type="button"
+                onClick={() => setActive(true)}
+                disabled={loading}
+                className="rounded-lg border border-zinc-300 px-4 py-2.5 text-sm font-semibold text-zinc-900 disabled:opacity-50"
+              >
+                Activate account
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={openConfirmation}
+              disabled={loading}
+              className="rounded-lg bg-red-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+            >
+              {isActive ? 'Deactivate account' : 'Delete account'}
+            </button>
+          </div>
+
+          <dialog
+            ref={dialog}
+            aria-labelledby="member-lifecycle-title"
+            onCancel={(event) => { if (loading) event.preventDefault() }}
+            className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-zinc-200 p-5 shadow-xl backdrop:bg-black/50"
+          >
+            <h4 id="member-lifecycle-title" className="text-lg font-bold text-zinc-900">
+              {isActive ? 'Deactivate this account?' : 'Delete this account?'}
+            </h4>
+            <p className="mt-2 text-sm text-zinc-600">
+              {isActive
+                ? 'The user will be signed out. Once the account is deactivated, you can delete it.'
+                : 'The user will lose access and the account will be removed from Members. Booking and payment records are retained.'}
+            </p>
+            {isActive && (
+              <label className="mt-4 block text-xs font-semibold text-zinc-600">
+                Deactivation reason (optional)
                 <input
                   value={reason}
-                  onChange={(e) => setReason(e.target.value)}
-                  placeholder="Optional note for audit trail"
-                  className="mt-1.5 w-full border border-zinc-200 bg-white rounded-lg px-3 py-2.5 text-sm"
+                  onChange={(event) => setReason(event.target.value)}
+                  className="mt-1.5 w-full rounded-lg border border-zinc-200 bg-white px-3 py-2.5 text-sm"
+                  disabled={loading}
                 />
               </label>
-              <button
-                onClick={() => setActive(false)}
-                disabled={loading}
-                className="text-sm font-semibold bg-red-600 text-white px-4 py-2.5 rounded-lg disabled:opacity-50"
-              >
-                Deactivate account
+            )}
+            <div className="mt-5 flex justify-end gap-2">
+              <button type="button" onClick={() => dialog.current?.close()} disabled={loading}
+                className="rounded-lg border border-zinc-300 px-4 py-2.5 text-sm font-semibold disabled:opacity-50">
+                Cancel
+              </button>
+              <button type="button" onClick={isActive ? () => setActive(false) : deleteMember} disabled={loading}
+                className="rounded-lg bg-red-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
+                {loading ? 'Saving?' : isActive ? 'Deactivate account' : 'Delete account'}
               </button>
             </div>
-          ) : (
-            <button
-              onClick={() => setActive(true)}
-              disabled={loading}
-              className="text-sm font-semibold bg-green-600 text-white px-4 py-2.5 rounded-lg disabled:opacity-50"
-            >
-              Activate account
-            </button>
-          )}
+          </dialog>
         </div>
       )}
     </div>

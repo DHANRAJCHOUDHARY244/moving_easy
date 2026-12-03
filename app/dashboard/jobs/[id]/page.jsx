@@ -211,7 +211,18 @@ export default async function CustomerJobDetailPage({ params }) {
               the job complete so you can leave a review.
             </p>
             <BookingTimeline booking={booking} role="customer" />
-            <BookingLocation bookingId={booking.id} role="customer" />
+            <BookingLocation
+              bookingId={booking.id}
+              role="customer"
+              destination={{
+                stop:
+                  booking.travel_stage === 'picked_up' ? 'delivery' : 'pickup',
+                pickupLat: Number(job?.pickup_lat),
+                pickupLng: Number(job?.pickup_lng),
+                deliveryLat: Number(job?.delivery_lat),
+                deliveryLng: Number(job?.delivery_lng),
+              }}
+            />
             <div className="mt-4 border-t border-slate-100 pt-4">
               <p className="mb-2 text-sm font-medium text-slate-800">
                 Finished the move?

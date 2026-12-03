@@ -50,6 +50,7 @@ export default async function AdminMemberDetailPage({ params }) {
         walletTx={pageData.walletTx ?? []}
         notifications={pageData.notifications ?? []}
         canManageAdmin={!!pageData.canManageAdmin}
+        canManageLifecycle={!!pageData.canManageLifecycle}
       />
     </div>
   )

@@ -88,6 +88,7 @@ export default function MemberDetailTabs({
   walletTx = [],
   notifications = [],
   canManageAdmin = false,
+  canManageLifecycle = false,
 }) {
   const isCarrierRole = profile.role === 'carrier'
   const showCarrierTab = isCarrierRole || !!carrier
@@ -285,12 +286,14 @@ export default function MemberDetailTabs({
             description="Change customer/carrier role and staff access."
           >
             <MemberActions
+              key={[memberId, profile.role, profile.is_admin, flags.is_active].join(':')}
               memberId={memberId}
               role={profile.role}
               isAdmin={!!(profile.is_admin || profile.is_superadmin)}
               isSuperadmin={!!profile.is_superadmin}
               isActive={flags.is_active}
               canManageAdmin={canManageAdmin}
+              canManageLifecycle={canManageLifecycle}
               embedded
             />
           </Panel>

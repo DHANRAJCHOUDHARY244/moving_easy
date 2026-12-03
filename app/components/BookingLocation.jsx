@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { apiDelete, apiGet, apiPatch, apiPost } from '@/lib/api/client'
 import { LeafletMap } from '@/components/maps'
+import { formatDistance, formatDuration } from '@/types/routing'
 
 const UPDATE_INTERVAL_MS = 8_000
 const FRESH_FOR_MS = 45_000
@@ -12,37 +13,110 @@ function storageKey(endpoint) {
   return `me:live-location:${endpoint}`
 }
 
-function LivePositionMap({ latitude, longitude, stale, label }) {
-  const markers = useMemo(
-    () => [
+function formatMeters(m) {
+  if (m == null || !Number.isFinite(m)) return null
+  return formatDistance(m)
+}
+
+function formatSeconds(s) {
+  if (s == null || !Number.isFinite(s)) return null
+  return formatDuration(s)
+}
+
+function LiveTrackingMap({
+  latitude,
+  longitude,
+  destLat,
+  destLng,
+  destLabel,
+  leg,
+  stale,
+  carrierLabel,
+}) {
+  const markers = useMemo(() => {
+    const list = [
       {
-        id: 'live',
+        id: 'carrier',
         position: { lat: latitude, lng: longitude },
-        popup: stale ? `${label} (last known)` : label,
+        popup: stale ? `${carrierLabel} (last known)` : carrierLabel,
       },
-    ],
-    [latitude, longitude, stale, label],
+    ]
+    if (
+      typeof destLat === 'number' &&
+      Number.isFinite(destLat) &&
+      typeof destLng === 'number' &&
+      Number.isFinite(destLng)
+    ) {
+      list.push({
+        id: 'destination',
+        position: { lat: destLat, lng: destLng },
+        popup: destLabel || 'Destination',
+      })
+    }
+    return list
+  }, [latitude, longitude, destLat, destLng, destLabel, stale, carrierLabel])
+
+  const pickup = useMemo(
+    () =>
+      Number.isFinite(latitude) && Number.isFinite(longitude)
+        ? {
+            address: carrierLabel,
+            latitude,
+            longitude,
+          }
+        : null,
+    [latitude, longitude, carrierLabel],
   )
 
+  const delivery = useMemo(
+    () =>
+      Number.isFinite(destLat) && Number.isFinite(destLng)
+        ? {
+            address: destLabel || 'Destination',
+            latitude: destLat,
+            longitude: destLng,
+          }
+        : null,
+    [destLat, destLng, destLabel],
+  )
+
+  const initialRoute = useMemo(() => {
+    if (!leg?.coordinates?.length) return null
+    return {
+      coordinates: leg.coordinates,
+      distanceMeters: leg.distanceMeters || 0,
+      durationSeconds: leg.durationSeconds || 0,
+      steps: [],
+      via: null,
+    }
+  }, [leg])
+
   return (
-    <div className="mt-3 h-56 overflow-hidden rounded-xl border border-slate-200">
+    <div className="mt-3 h-64 overflow-hidden rounded-xl border border-slate-200">
       <LeafletMap
         center={{ lat: latitude, lng: longitude }}
-        zoom={15}
+        zoom={14}
         height="100%"
         markers={markers}
-        showRoute={false}
+        pickup={pickup}
+        delivery={delivery}
+        showRoute={!!initialRoute}
+        initialRoute={initialRoute}
+        showDistance={!!initialRoute}
+        showDuration={!!initialRoute}
         scrollWheelZoom={false}
       />
     </div>
   )
 }
 
-function CarrierLocation({ endpoint }) {
+function CarrierLocation({ endpoint, destination }) {
   const [sharing, setSharing] = useState(false)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [selfPos, setSelfPos] = useState(null)
+  const [leg, setLeg] = useState(null)
+  const [eta, setEta] = useState(null)
   const operation = useRef(null)
   const watchId = useRef(null)
   const errorCount = useRef(0)
@@ -68,10 +142,28 @@ function CarrierLocation({ endpoint }) {
       mounted.current = false
       clearWatch()
       clearTimers()
-      // Keep Redis + sessionStorage so remount can resume; only Stop deletes.
       operation.current = null
     }
   }, [clearWatch, clearTimers])
+
+  async function refreshLiveOverlay() {
+    try {
+      const data = await apiGet(endpoint)
+      if (!mounted.current) return
+      setLeg(data.leg || null)
+      setEta(data.eta || null)
+      if (data.location) {
+        setSelfPos({
+          latitude: data.location.latitude,
+          longitude: data.location.longitude,
+          accuracy: data.location.accuracy,
+          updatedAt: data.location.updatedAt,
+        })
+      }
+    } catch {
+      /* ignore — overlay is best-effort */
+    }
+  }
 
   async function publishPosition(current, coords) {
     if (operation.current !== current || !current.sessionId) return
@@ -93,6 +185,7 @@ function CarrierLocation({ endpoint }) {
       updatedAt: new Date().toISOString(),
     })
     setMessage('')
+    void refreshLiveOverlay()
   }
 
   function scheduleNext(current) {
@@ -171,14 +264,13 @@ function CarrierLocation({ endpoint }) {
       try {
         sessionStorage.setItem(storageKey(endpoint), current.sessionId)
       } catch {
-        /* ignore quota / private mode */
+        /* ignore */
       }
 
       await publishPosition(current, first.coords)
       beginWatch(current)
       scheduleNext(current)
     } catch (error) {
-      // Stale session from storage — clear and let user start fresh.
       if (existingSessionId && error?.status === 409) {
         try {
           sessionStorage.removeItem(storageKey(endpoint))
@@ -224,13 +316,14 @@ function CarrierLocation({ endpoint }) {
         operation.current = null
         if (mounted.current) {
           setSelfPos(null)
+          setLeg(null)
+          setEta(null)
           setBusy(false)
         }
       }
     }
   }
 
-  // Resume after remount / soft refresh if a session was saved.
   useEffect(() => {
     let saved = null
     try {
@@ -239,7 +332,7 @@ function CarrierLocation({ endpoint }) {
       saved = null
     }
     if (saved) void resumeOrStart(saved)
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount/endpoint only
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [endpoint])
 
   useEffect(() => {
@@ -258,12 +351,25 @@ function CarrierLocation({ endpoint }) {
     return () => document.removeEventListener('visibilitychange', onVisible)
   }, [endpoint])
 
+  const dest =
+    destination?.stop === 'delivery'
+      ? {
+          lat: destination.deliveryLat,
+          lng: destination.deliveryLng,
+          label: 'Delivery',
+        }
+      : {
+          lat: destination?.pickupLat,
+          lng: destination?.pickupLng,
+          label: 'Pickup',
+        }
+
   return (
     <section className="mt-4 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-700">
       <h3 className="font-semibold text-slate-900">Share live location</h3>
       <p className="mt-1">
-        Share your position with this booking&apos;s customer. Keep this page
-        open while sharing; use Stop when you&apos;re done.
+        Share your road-snapped position and live OSRM route with the customer.
+        Keep this page open while sharing; use Stop when you&apos;re done.
       </p>
       <button
         type="button"
@@ -276,23 +382,46 @@ function CarrierLocation({ endpoint }) {
         {busy ? 'Please wait…' : sharing ? 'Stop sharing' : 'Start sharing'}
       </button>
       <div className="mt-2" role="status">
-        {message || (sharing ? 'Location sharing is on.' : '')}
+        {message || (sharing ? 'Location sharing is on — OSRM routing live.' : '')}
       </div>
+      {(eta || leg) && (
+        <div className="mt-3 rounded-lg bg-teal-50 p-3 text-teal-950">
+          <p className="font-semibold">
+            Drive to {leg?.stop === 'delivery' || eta?.stop === 'delivery'
+              ? 'delivery'
+              : 'pickup'}
+          </p>
+          <p className="mt-1 text-sm">
+            {[
+              formatSeconds(leg?.durationSeconds ?? eta?.durationSeconds),
+              formatMeters(leg?.distanceMeters ?? eta?.distanceMeters),
+            ]
+              .filter(Boolean)
+              .join(' · ') || 'Calculating route…'}
+            {leg?.snapped ? ' · snapped to road' : ''}
+          </p>
+        </div>
+      )}
       {selfPos && (
-        <LivePositionMap
+        <LiveTrackingMap
           latitude={selfPos.latitude}
           longitude={selfPos.longitude}
+          destLat={dest.lat}
+          destLng={dest.lng}
+          destLabel={dest.label}
+          leg={leg}
           stale={false}
-          label="Your position"
+          carrierLabel="You"
         />
       )}
     </section>
   )
 }
 
-function CustomerLocation({ endpoint }) {
+function CustomerLocation({ endpoint, destination }) {
   const [location, setLocation] = useState(null)
   const [eta, setEta] = useState(null)
+  const [leg, setLeg] = useState(null)
   const [message, setMessage] = useState('Checking for a location update…')
 
   useEffect(() => {
@@ -301,8 +430,9 @@ function CustomerLocation({ endpoint }) {
 
     async function refresh() {
       try {
-        const { location: latest, eta: estimate } = await apiGet(endpoint)
+        const data = await apiGet(endpoint)
         if (cancelled) return
+        const latest = data.location
         setLocation(
           latest
             ? {
@@ -311,13 +441,15 @@ function CustomerLocation({ endpoint }) {
               }
             : null,
         )
-        setEta(estimate?.latestAt > Date.now() ? estimate : null)
+        setEta(data.eta?.latestAt > Date.now() ? data.eta : null)
+        setLeg(data.leg || null)
         setMessage('')
       } catch (error) {
         if (cancelled) return
         if (error.status === 404) {
           setLocation(null)
           setEta(null)
+          setLeg(null)
           setMessage('Location sharing is unavailable for this booking.')
           return
         }
@@ -340,6 +472,11 @@ function CustomerLocation({ endpoint }) {
   }, [endpoint])
 
   const stale = location?.stale
+  const stop = leg?.stop || eta?.stop || destination?.stop || 'pickup'
+  const destLat =
+    stop === 'delivery' ? destination?.deliveryLat : destination?.pickupLat
+  const destLng =
+    stop === 'delivery' ? destination?.deliveryLng : destination?.pickupLng
 
   return (
     <section className="mt-4 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-700">
@@ -354,27 +491,38 @@ function CustomerLocation({ endpoint }) {
               )} m`
             : 'The carrier is not sharing a location right now.')}
       </p>
-      {eta && !stale && (
+      {(eta || leg) && !stale && (
         <div className="mt-3 rounded-lg bg-teal-50 p-3 text-teal-950">
           <p className="font-semibold">
-            Estimated {eta.stop === 'pickup' ? 'pickup' : 'delivery'} arrival
+            Estimated {stop === 'pickup' ? 'pickup' : 'delivery'} arrival
           </p>
-          <p>
-            {[eta.earliestAt, eta.latestAt]
-              .map((time) =>
-                new Date(time).toLocaleTimeString('en-NZ', {
-                  hour: 'numeric',
-                  minute: '2-digit',
-                  timeZone: 'Pacific/Auckland',
-                }),
-              )
-              .join(' – ')}{' '}
-            NZ time
+          {eta && (
+            <p>
+              {[eta.earliestAt, eta.latestAt]
+                .map((time) =>
+                  new Date(time).toLocaleTimeString('en-NZ', {
+                    hour: 'numeric',
+                    minute: '2-digit',
+                    timeZone: 'Pacific/Auckland',
+                  }),
+                )
+                .join(' – ')}{' '}
+              NZ time
+            </p>
+          )}
+          <p className="mt-1 text-sm">
+            {[
+              formatSeconds(leg?.durationSeconds ?? eta?.durationSeconds),
+              formatMeters(leg?.distanceMeters ?? eta?.distanceMeters),
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+            {leg?.snapped ? ' · road-snapped GPS' : ''}
           </p>
           <p className="mt-1 text-xs">
-            Road estimate. Traffic and loading may change the arrival time.
+            Live OSRM road estimate. Traffic and loading may change arrival.
           </p>
-          {eta.delayMinutes > 0 && (
+          {eta?.delayMinutes > 0 && (
             <p role="status" className="mt-2 font-semibold text-amber-900">
               Arrival is estimated to be about {eta.delayMinutes} minutes later
               than the first estimate for this leg.
@@ -383,23 +531,42 @@ function CustomerLocation({ endpoint }) {
         </div>
       )}
       {location && (
-        <LivePositionMap
+        <LiveTrackingMap
           latitude={location.latitude}
           longitude={location.longitude}
+          destLat={destLat}
+          destLng={destLng}
+          destLabel={stop === 'pickup' ? 'Pickup' : 'Delivery'}
+          leg={leg}
           stale={!!stale}
-          label={stale ? 'Last known carrier position' : 'Live carrier position'}
+          carrierLabel="Carrier"
         />
       )}
     </section>
   )
 }
 
-export default function BookingLocation({ bookingId, role }) {
+/**
+ * @param {{ bookingId: string, role: 'customer'|'carrier', destination?: {
+ *   stop?: 'pickup'|'delivery',
+ *   pickupLat?: number, pickupLng?: number,
+ *   deliveryLat?: number, deliveryLng?: number,
+ * } }} props
+ */
+export default function BookingLocation({ bookingId, role, destination }) {
   const endpoint =
     '/api/bookings/' + encodeURIComponent(bookingId) + '/location'
   return role === 'carrier' ? (
-    <CarrierLocation key={endpoint} endpoint={endpoint} />
+    <CarrierLocation
+      key={endpoint}
+      endpoint={endpoint}
+      destination={destination}
+    />
   ) : (
-    <CustomerLocation key={endpoint} endpoint={endpoint} />
+    <CustomerLocation
+      key={endpoint}
+      endpoint={endpoint}
+      destination={destination}
+    />
   )
 }

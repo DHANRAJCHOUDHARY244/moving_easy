@@ -82,7 +82,19 @@ function UnavailableJobCard({ reason, job, message }) {
   )
 }
 
-function BookingCard({ booking }) {
+function bookingDestination(job, booking) {
+  const stop =
+    booking?.travel_stage === 'picked_up' ? 'delivery' : 'pickup'
+  return {
+    stop,
+    pickupLat: Number(job?.pickup_lat),
+    pickupLng: Number(job?.pickup_lng),
+    deliveryLat: Number(job?.delivery_lat),
+    deliveryLng: Number(job?.delivery_lng),
+  }
+}
+
+function BookingCard({ booking, job }) {
   if (booking.status === 'confirmed') {
     return (
       <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5">
@@ -94,7 +106,11 @@ function BookingCard({ booking }) {
           asked for a review.
         </p>
         <BookingTimeline booking={booking} role="carrier" />
-        <BookingLocation bookingId={booking.id} role="carrier" />
+        <BookingLocation
+          bookingId={booking.id}
+          role="carrier"
+          destination={bookingDestination(job, booking)}
+        />
         <div className="mt-4 border-t border-emerald-200 pt-4">
           <p className="mb-2 text-xs text-emerald-800">
             After delivery, mark the job complete so the customer can review.
@@ -298,7 +314,7 @@ export default async function CarrierJobDetailPage({ params }) {
 
       {myBooking && (
         <div className="mb-5">
-          <BookingCard booking={myBooking} />
+          <BookingCard booking={myBooking} job={job} />
         </div>
       )}
 
