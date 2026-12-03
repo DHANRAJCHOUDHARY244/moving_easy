@@ -13,6 +13,32 @@ function storageKey(endpoint) {
   return `me:live-location:${endpoint}`
 }
 
+/** Map browser GeolocationPositionError to a clear carrier-facing message. */
+function geoErrorMessage(error) {
+  const code = error?.code
+  // 1 PERMISSION_DENIED, 2 POSITION_UNAVAILABLE, 3 TIMEOUT
+  if (
+    code === 1 ||
+    /denied|permission/i.test(String(error?.message || ''))
+  ) {
+    return 'Location permission is blocked. In your browser site settings, allow Location for this site, then tap Start sharing again.'
+  }
+  if (code === 2) {
+    return 'Could not get a GPS fix. Move somewhere with a clearer signal and try again.'
+  }
+  if (code === 3) {
+    return 'Location request timed out. Check GPS is on and try again.'
+  }
+  return error?.message || 'Could not share your location.'
+}
+
+function isPermissionDenied(error) {
+  return (
+    error?.code === 1 ||
+    /denied|permission/i.test(String(error?.message || ''))
+  )
+}
+
 function formatMeters(m) {
   if (m == null || !Number.isFinite(m)) return null
   return formatDistance(m)
@@ -202,11 +228,15 @@ function CarrierLocation({ endpoint, destination }) {
         await publishPosition(current, pos.coords)
         scheduleNext(current)
       } catch (error) {
+        if (isPermissionDenied(error)) {
+          await stop(current, geoErrorMessage(error))
+          return
+        }
         errorCount.current += 1
         if (errorCount.current >= MAX_TRANSIENT_ERRORS) {
           await stop(
             current,
-            error?.message ||
+            geoErrorMessage(error) ||
               'Location updates stopped after repeated GPS errors.',
           )
           return
@@ -283,7 +313,14 @@ function CarrierLocation({ endpoint, destination }) {
         setMessage('Previous sharing session expired. Start sharing again.')
         return
       }
-      await stop(current, error?.message || 'Could not share your location.')
+      if (isPermissionDenied(error)) {
+        try {
+          sessionStorage.removeItem(storageKey(endpoint))
+        } catch {
+          /* ignore */
+        }
+      }
+      await stop(current, geoErrorMessage(error))
     } finally {
       if (operation.current === current && mounted.current) setBusy(false)
     }
@@ -368,8 +405,9 @@ function CarrierLocation({ endpoint, destination }) {
     <section className="mt-4 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-700">
       <h3 className="font-semibold text-slate-900">Share live location</h3>
       <p className="mt-1">
-        Share your road-snapped position and live OSRM route with the customer.
-        Keep this page open while sharing; use Stop when you&apos;re done.
+        Share your road-snapped position and live route with the customer.
+        Allow location access when the browser asks. Keep this page open while
+        sharing; use Stop when you&apos;re done.
       </p>
       <button
         type="button"
