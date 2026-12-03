@@ -19,23 +19,80 @@ function isLocationBlockedByPage() {
 }
 
 function isPermissionDenied(error) {
-  return error?.code === 1
+  const denied =
+    typeof GeolocationPositionError !== 'undefined'
+      ? GeolocationPositionError.PERMISSION_DENIED
+      : 1
+  return error?.code === denied || error?.code === 1
 }
 
-function geoErrorMessage(error) {
-  if (isPermissionDenied(error)) {
-    if (isLocationBlockedByPage()) {
-      return 'This page blocks location access. Open MovingEasy directly in your browser and try again.'
+function isWindowsClient() {
+  if (typeof navigator === 'undefined') return false
+  return /Windows/i.test(navigator.userAgent || '') || /Win/.test(navigator.platform || '')
+}
+
+async function queryGeoPermission() {
+  try {
+    if (!navigator.permissions?.query) return null
+    const status = await navigator.permissions.query({ name: 'geolocation' })
+    return status?.state || null
+  } catch {
+    return null
+  }
+}
+
+function clearSavedSession(endpoint) {
+  try {
+    sessionStorage.removeItem(storageKey(endpoint))
+  } catch {
+    /* ignore */
+  }
+}
+
+function geoErrorMessage(error, permissionState = null) {
+  if (isLocationBlockedByPage()) {
+    return 'This tab cannot use location (blocked by the page). Open MovingEasy in Chrome or Edge — not an in-app / embedded browser.'
+  }
+  if (isPermissionDenied(error) || permissionState === 'denied') {
+    if (isWindowsClient()) {
+      return 'Windows or the browser blocked location. Turn on Location services and “Let desktop apps access your location” (Win+I → Privacy & security → Location), then set this site to Allow (padlock → Location). Reload and try again.'
     }
-    return 'Location access was denied. Allow Location for MovingEasy in your browser site settings and check that your device allows the browser to use location. Then try again.'
+    return 'Location is blocked for this site. Click the padlock in the address bar → Location → Allow, then reload and try Start sharing again.'
   }
   if (error?.code === 2) {
+    if (isWindowsClient()) {
+      return 'No GPS fix from Windows. Confirm Location services are on (Win+I → Privacy & security → Location), then try again outdoors or near a window.'
+    }
     return 'Could not get a GPS fix. Move somewhere with a clearer signal and try again.'
   }
   if (error?.code === 3) {
     return 'Location request timed out. Check GPS is on and try again.'
   }
   return error?.message || 'Could not share your location.'
+}
+
+function readPosition(options) {
+  return new Promise((resolve, reject) => {
+    navigator.geolocation.getCurrentPosition(resolve, reject, options)
+  })
+}
+
+/** Prefer a quick fix first; fall back to high-accuracy GPS. */
+async function getInitialPosition() {
+  try {
+    return await readPosition({
+      enableHighAccuracy: false,
+      maximumAge: 60_000,
+      timeout: 10_000,
+    })
+  } catch (first) {
+    if (isPermissionDenied(first)) throw first
+    return readPosition({
+      enableHighAccuracy: true,
+      maximumAge: 5_000,
+      timeout: 20_000,
+    })
+  }
 }
 
 function formatMeters(m) {
@@ -263,18 +320,34 @@ function CarrierLocation({ endpoint, destination }) {
     )
   }
 
-  async function resumeOrStart(existingSessionId) {
+  async function resumeOrStart(existingSessionId, { silent = false } = {}) {
     if (operation.current) return
     if (!window.isSecureContext) {
-      setMessage('Location sharing requires HTTPS. For local testing on this device, open the app at localhost.')
+      setMessage(
+        'Location needs a secure page (HTTPS or localhost). Open http://localhost:3000 — LAN IPs like 192.168.x.x over HTTP cannot use GPS.',
+      )
       return
     }
     if (isLocationBlockedByPage()) {
-      setMessage('This page blocks location access. Open MovingEasy directly in your browser and try again.')
+      setMessage(
+        'This tab blocks location. Use Chrome or Edge directly — Cursor’s preview / in-app browsers often cannot share GPS.',
+      )
       return
     }
     if (!navigator.geolocation) {
       setMessage('Location sharing needs a browser with GPS access.')
+      return
+    }
+
+    const permissionState = await queryGeoPermission()
+    if (permissionState === 'denied') {
+      clearSavedSession(endpoint)
+      if (!silent) setMessage(geoErrorMessage({ code: 1 }, 'denied'))
+      return
+    }
+    // Auto-resume only works when permission is already granted (no gesture).
+    if (silent && permissionState && permissionState !== 'granted') {
+      clearSavedSession(endpoint)
       return
     }
 
@@ -285,16 +358,10 @@ function CarrierLocation({ endpoint, destination }) {
     operation.current = current
     errorCount.current = 0
     setBusy(true)
-    setMessage(existingSessionId ? 'Resuming location sharing…' : '')
+    setMessage(existingSessionId ? 'Resuming location sharing…' : 'Asking for location…')
 
     try {
-      const first = await new Promise((resolve, reject) => {
-        navigator.geolocation.getCurrentPosition(resolve, reject, {
-          enableHighAccuracy: true,
-          maximumAge: 5_000,
-          timeout: 15_000,
-        })
-      })
+      const first = await getInitialPosition()
       if (operation.current !== current) return
 
       if (!current.sessionId) {
@@ -314,25 +381,16 @@ function CarrierLocation({ endpoint, destination }) {
       scheduleNext(current)
     } catch (error) {
       if (existingSessionId && error?.status === 409) {
-        try {
-          sessionStorage.removeItem(storageKey(endpoint))
-        } catch {
-          /* ignore */
-        }
+        clearSavedSession(endpoint)
         operation.current = null
         setBusy(false)
         setSharing(false)
         setMessage('Previous sharing session expired. Start sharing again.')
         return
       }
-      if (isPermissionDenied(error)) {
-        try {
-          sessionStorage.removeItem(storageKey(endpoint))
-        } catch {
-          /* ignore */
-        }
-      }
-      await stop(current, geoErrorMessage(error))
+      if (isPermissionDenied(error)) clearSavedSession(endpoint)
+      const msg = silent ? '' : geoErrorMessage(error, permissionState)
+      await stop(current, msg)
     } finally {
       if (operation.current === current && mounted.current) setBusy(false)
     }
@@ -381,7 +439,12 @@ function CarrierLocation({ endpoint, destination }) {
       saved = null
     }
     if (!saved) return
-    const timer = setTimeout(() => void resumeOrStart(saved), 0)
+    // Silent: only resume when permission already granted; avoid a false
+    // "denied" flash before the carrier taps Start sharing.
+    const timer = setTimeout(
+      () => void resumeOrStart(saved, { silent: true }),
+      0,
+    )
     return () => clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [endpoint])
@@ -440,6 +503,24 @@ function CarrierLocation({ endpoint, destination }) {
       <div className="mt-2 text-teal-200" role="status">
         {message || (sharing ? 'Broadcasting live route to customer.' : '')}
       </div>
+      {message && /location|GPS|blocked|denied|padlock/i.test(message) ? (
+        <ol className="mt-3 list-decimal space-y-1 rounded-xl border border-amber-500/40 bg-amber-400/10 px-4 py-3 text-xs text-amber-100">
+          <li>
+            Use <strong>Chrome or Edge</strong> at{' '}
+            <code className="text-amber-50">http://localhost:3000</code> (not
+            Cursor preview / in-app browser).
+          </li>
+          <li>
+            Windows: <strong>Win+I</strong> → Privacy &amp; security → Location
+            → turn on Location services and{' '}
+            <strong>Let desktop apps access your location</strong>.
+          </li>
+          <li>
+            In the address bar, open the padlock → Location →{' '}
+            <strong>Allow</strong>, then reload and tap Start sharing.
+          </li>
+        </ol>
+      ) : null}
       {(eta || leg) && (
         <div className="mt-3 rounded-xl border border-teal-700 bg-teal-900/80 p-3 text-teal-50">
           <p className="font-semibold">
