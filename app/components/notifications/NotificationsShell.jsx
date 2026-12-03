@@ -2,7 +2,6 @@ import { getCurrentUser } from '@/lib/auth'
 import { serverApiJson } from '@/lib/server-api'
 import { mapNotificationRow } from '@/lib/notification-styles'
 import RealtimeProvider from '@/components/realtime/RealtimeProvider'
-import FloatingSupportChat from '@/components/support/FloatingSupportChat'
 import NotificationProvider from './NotificationProvider'
 
 export default async function NotificationsShell({ children }) {
@@ -29,11 +28,6 @@ export default async function NotificationsShell({ children }) {
 
   const isAdmin = !!session.is_admin
   const isCarrier = !isAdmin && session.role === 'carrier'
-  // Floating support bubble: customers + carriers only (admins use /admin/support)
-  const showFloatingSupport =
-    !!session.id &&
-    !isAdmin &&
-    (session.role === 'customer' || session.role === 'carrier')
 
   return (
     <RealtimeProvider enabled>
@@ -45,10 +39,6 @@ export default async function NotificationsShell({ children }) {
         isAdmin={isAdmin}
       >
         {children}
-        <FloatingSupportChat
-          userId={session.id}
-          enabled={showFloatingSupport}
-        />
       </NotificationProvider>
     </RealtimeProvider>
   )

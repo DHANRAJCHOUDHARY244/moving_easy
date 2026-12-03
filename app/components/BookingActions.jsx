@@ -51,6 +51,16 @@ function endpoint(bookingId, role, action) {
     : { url: `/api/bookings/${bookingId}/${action}`, extra: {} }
 }
 
+function apiErrorMessage(data) {
+  if (!data) return 'Something went wrong'
+  if (typeof data.error === 'string') return data.error
+  if (data.error && typeof data.error.message === 'string') {
+    return data.error.message
+  }
+  if (typeof data.message === 'string') return data.message
+  return 'Something went wrong'
+}
+
 function useBookingAction(bookingId, role, action, onClose) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
@@ -60,20 +70,26 @@ function useBookingAction(bookingId, role, action, onClose) {
     setBusy(true)
     setError('')
     const { url, extra } = endpoint(bookingId, role, action)
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...extra, ...body }),
-    })
-    const data = await res.json().catch(() => ({}))
-    setBusy(false)
-    if (!res.ok) {
-      setError(data.error || 'Something went wrong')
-      return
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...extra, ...body }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setError(apiErrorMessage(data))
+        return
+      }
+      toast.success(successMsg(data))
+      onClose()
+      router.refresh()
+    } catch {
+      setError('Network error — please try again')
+    } finally {
+      setBusy(false)
     }
-    toast.success(successMsg(data))
-    onClose()
-    router.refresh()
   }
 
   return { busy, error, run }

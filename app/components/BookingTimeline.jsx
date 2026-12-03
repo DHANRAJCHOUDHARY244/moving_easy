@@ -185,6 +185,15 @@ export default function BookingTimeline({ booking, role = 'customer' }) {
         </button>
       ) : null}
 
+      {isCarrier &&
+      booking.status === 'confirmed' &&
+      booking.travel_stage === 'picked_up' ? (
+        <p className="mt-3 rounded-lg bg-teal-100/70 px-3 py-2 text-xs text-teal-900">
+          Items are picked up. When delivery is finished, use{' '}
+          <strong>Mark job complete</strong> below.
+        </p>
+      ) : null}
+
       {!isCarrier && booking.status === 'confirmed' ? (
         <p className="mt-3 text-xs text-slate-500">
           Only your mover can advance En route / Picked up. When the move is
