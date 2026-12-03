@@ -47,9 +47,14 @@ function BookingCard({ booking }) {
           Mark it complete once the move is done — the customer will then be
           asked for a review.
         </p>
-        <BookingActions bookingId={booking.id} role="carrier" />
-        <BookingTimeline booking={booking} carrier />
+        <BookingTimeline booking={booking} role="carrier" />
         <BookingLocation bookingId={booking.id} role="carrier" />
+        <div className="mt-4 border-t border-emerald-200 pt-4">
+          <p className="mb-2 text-xs text-emerald-800">
+            After delivery, mark the job complete so the customer can review.
+          </p>
+          <BookingActions bookingId={booking.id} role="carrier" />
+        </div>
       </div>
     )
   }

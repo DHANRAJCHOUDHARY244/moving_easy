@@ -169,34 +169,59 @@ export default async function CustomerJobDetailPage({ params }) {
         </div>
       )}
 
-      {booking?.status === 'confirmed' && carrierContact && (
-        <div className="mb-5 rounded-2xl border border-emerald-200 bg-emerald-50/80 p-5">
-          <p className="mb-3 font-semibold text-emerald-900">
-            Booking confirmed — contact details revealed
-          </p>
-          <div className="space-y-1.5 text-sm text-emerald-800">
-            <p className="inline-flex items-center gap-2">
-              <User size={14} />
-              <strong>{carrierContact.public_name}</strong>
-            </p>
-            <p className="inline-flex items-center gap-2">
-              <Phone size={14} />
-              {carrierContact.phone ?? 'Not provided'}
-            </p>
-            {carrierContact.city && (
-              <p className="inline-flex items-center gap-2">
-                <MapPin size={14} />
-                {carrierContact.city}
+      {booking?.status === 'confirmed' && (
+        <div className="mb-5 space-y-4">
+          {carrierContact ? (
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/80 p-5">
+              <p className="mb-3 font-semibold text-emerald-900">
+                Booking confirmed — your mover&apos;s details
               </p>
-            )}
-          </div>
-          <div className="mt-4 border-t border-emerald-200 pt-4">
-            <p className="mb-2 text-xs text-emerald-700">
-              Once the move is done, mark it complete to leave a review.
+              <div className="space-y-1.5 text-sm text-emerald-800">
+                <p className="inline-flex items-center gap-2">
+                  <User size={14} />
+                  <strong>{carrierContact.public_name}</strong>
+                </p>
+                <p className="inline-flex items-center gap-2">
+                  <Phone size={14} />
+                  {carrierContact.phone ?? 'Not provided'}
+                </p>
+                {carrierContact.city && (
+                  <p className="inline-flex items-center gap-2">
+                    <MapPin size={14} />
+                    {carrierContact.city}
+                  </p>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/80 p-5">
+              <p className="font-semibold text-emerald-900">Booking confirmed</p>
+              <p className="mt-1 text-sm text-emerald-800">
+                Your move is booked. Track progress below.
+              </p>
+            </div>
+          )}
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-5">
+            <p className="text-base font-semibold text-slate-900">
+              Track your move
             </p>
-            <BookingActions bookingId={booking.id} role="customer" />
-            <BookingTimeline booking={booking} />
-            {booking.status === 'confirmed' && <BookingLocation bookingId={booking.id} role="customer" />}
+            <p className="mt-1 text-sm text-slate-500">
+              Watch the mover&apos;s progress. When everything is delivered, mark
+              the job complete so you can leave a review.
+            </p>
+            <BookingTimeline booking={booking} role="customer" />
+            <BookingLocation bookingId={booking.id} role="customer" />
+            <div className="mt-4 border-t border-slate-100 pt-4">
+              <p className="mb-2 text-sm font-medium text-slate-800">
+                Finished the move?
+              </p>
+              <p className="mb-3 text-xs text-slate-500">
+                Confirm completion after delivery. You&apos;ll unlock the review
+                form next.
+              </p>
+              <BookingActions bookingId={booking.id} role="customer" />
+            </div>
           </div>
         </div>
       )}
