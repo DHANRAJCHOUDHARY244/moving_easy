@@ -1,6 +1,5 @@
 import { serverApiJson } from '@/lib/server-api'
 import Link from 'next/link'
-import dynamic from 'next/dynamic'
 import BookingActions from '@/components/BookingActions'
 import { ArrowUpRight } from 'lucide-react'
 import AdminPagination, { parseAdminPage } from '../AdminPagination'
@@ -10,16 +9,7 @@ import {
   AdminOpsPrimaryButton,
   AdminOpsShell,
 } from '../_ui/AdminOpsChrome'
-
-// Leaflet breaks SSR on Vercel — load map only in the browser
-const JobsClusterMap = dynamic(() => import('@/components/maps/JobsClusterMap'), {
-  ssr: false,
-  loading: () => (
-    <div className="flex h-[340px] items-center justify-center rounded-xl border border-dashed border-teal-200 bg-teal-50/40 text-sm text-slate-400">
-      Loading map…
-    </div>
-  ),
-})
+import JobsClusterMapClient from '@/components/maps/JobsClusterMapClient'
 
 const STATUS_STYLES = {
   open: 'bg-sky-100 text-sky-800 ring-sky-200',
