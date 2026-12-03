@@ -293,7 +293,7 @@ function LiveTrackingMap({
       distanceMeters: leg.distanceMeters || 0,
       durationSeconds: leg.durationSeconds || 0,
       steps: [],
-      via: null,
+      via: leg.via || null,
     }
   }, [leg])
 

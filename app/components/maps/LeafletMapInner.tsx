@@ -130,8 +130,8 @@ function MapWithRoute({
       ) : null}
 
       {!loading && error && !route ? (
-        <div className="absolute bottom-3 left-3 z-[1000] max-w-[80%] rounded-lg bg-rose-50 px-2.5 py-1.5 text-[11px] font-medium text-rose-700 shadow-sm ring-1 ring-rose-100">
-          Couldn’t load road path
+        <div className="absolute bottom-3 left-3 z-[1000] max-w-[80%] rounded-lg bg-amber-50 px-2.5 py-1.5 text-[11px] font-medium text-amber-900 shadow-sm ring-1 ring-amber-100">
+          Road route unavailable — check GPS is near the job area
         </div>
       ) : null}
     </>

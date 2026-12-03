@@ -59,10 +59,18 @@ const RouteSummary = memo(function RouteSummary({
   if (!route) return null
   if (!showDistance && !showDuration) return null
 
+  const isDirect = route.via === 'direct'
+
   return (
     <div
-      className={`flex items-center gap-4 rounded-xl bg-white/90 px-4 py-2.5 text-sm shadow backdrop-blur ${className}`}
+      className={`flex flex-col gap-1 rounded-xl bg-white/90 px-4 py-2.5 text-sm shadow backdrop-blur ${className}`}
     >
+      {isDirect ? (
+        <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+          Direct distance — no road route
+        </p>
+      ) : null}
+      <div className="flex items-center gap-4">
       {showDistance && distance && (
         <div className="flex items-center gap-1.5">
           <svg
@@ -100,6 +108,7 @@ const RouteSummary = memo(function RouteSummary({
           <span className="font-semibold text-gray-800">{duration}</span>
         </div>
       )}
+      </div>
     </div>
   )
 })

@@ -43,6 +43,56 @@ function cacheKey(
   ].join(',')
 }
 
+/** Great-circle distance (metres). */
+export function haversineMeters(
+  lat1: number,
+  lng1: number,
+  lat2: number,
+  lng2: number,
+): number {
+  const R = 6_371_000
+  const toRad = (d: number) => (d * Math.PI) / 180
+  const dLat = toRad(lat2 - lat1)
+  const dLng = toRad(lng2 - lng1)
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(a)))
+}
+
+/** Public OSRM often 400s on very long / cross-ocean legs — skip those. */
+const OSRM_MAX_STRAIGHT_METERS = 400_000
+
+/**
+ * Straight-line fallback when road routing is impossible (e.g. GPS in another
+ * country than the job). Coordinates are GeoJSON [lng, lat].
+ */
+export function straightLineRoute(
+  originLat: number,
+  originLng: number,
+  destLat: number,
+  destLng: number,
+): RouteData {
+  const distanceMeters = haversineMeters(
+    originLat,
+    originLng,
+    destLat,
+    destLng,
+  )
+  // Rough driving-speed estimate only for UI (~50 km/h).
+  const durationSeconds = Math.round((distanceMeters / 50_000) * 3600)
+  return {
+    coordinates: [
+      [originLng, originLat],
+      [destLng, destLat],
+    ],
+    distanceMeters,
+    durationSeconds,
+    steps: [],
+    via: 'direct',
+  }
+}
+
 async function fetchRouteOsrmBrowser(
   originLat: number,
   originLng: number,
@@ -50,6 +100,11 @@ async function fetchRouteOsrmBrowser(
   destLng: number,
   signal?: AbortSignal,
 ): Promise<RouteData> {
+  const straight = haversineMeters(originLat, originLng, destLat, destLng)
+  if (straight > OSRM_MAX_STRAIGHT_METERS) {
+    return straightLineRoute(originLat, originLng, destLat, destLng)
+  }
+
   const url =
     `https://router.project-osrm.org/route/v1/driving/` +
     `${originLng},${originLat};${destLng},${destLat}` +
@@ -57,12 +112,18 @@ async function fetchRouteOsrmBrowser(
 
   const response = await fetch(url, { signal })
   if (!response.ok) {
+    // 400 = no routable path (common when GPS ≠ job country)
+    if (response.status === 400 || response.status === 404) {
+      return straightLineRoute(originLat, originLng, destLat, destLng)
+    }
     throw new Error(`OSRM returned ${response.status}`)
   }
   const json = await response.json()
   const route = json?.routes?.[0]
   const coordinates = route?.geometry?.coordinates
-  if (!coordinates?.length) throw new Error('OSRM empty route')
+  if (!coordinates?.length) {
+    return straightLineRoute(originLat, originLng, destLat, destLng)
+  }
 
   const steps: NonNullable<RouteData['steps']> = []
   for (const leg of route.legs || []) {
@@ -132,7 +193,7 @@ export async function fetchRoute(
     return result
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') throw err
-    // Dev fallback — still road geometry, never a straight line
+    // Proxy down or unroutable — OSRM browser fallback (or straight line)
     const result = await fetchRouteOsrmBrowser(
       originLat,
       originLng,

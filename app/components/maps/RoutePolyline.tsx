@@ -21,6 +21,8 @@ const RoutePolyline = memo(function RoutePolyline({
   routeWeight = 5,
   routeOpacity = 0.88,
 }: RoutePolylineProps) {
+  const isDirect = route.via === 'direct'
+  const color = isDirect ? '#64748b' : routeColor
   const leafletCoords: [number, number][] = useMemo(
     () => route.coordinates.map(([lng, lat]) => [lat, lng]),
     [route.coordinates],
@@ -55,7 +57,7 @@ const RoutePolyline = memo(function RoutePolyline({
       <Polyline
         positions={leafletCoords}
         pathOptions={{
-          color: routeColor,
+          color,
           weight: routeWeight + 6,
           opacity: 0.12,
           lineCap: 'round',
@@ -65,11 +67,12 @@ const RoutePolyline = memo(function RoutePolyline({
       <Polyline
         positions={drawn}
         pathOptions={{
-          color: routeColor,
-          weight: routeWeight,
+          color,
+          weight: isDirect ? Math.max(3, routeWeight - 1) : routeWeight,
           opacity: routeOpacity,
           lineCap: 'round',
           lineJoin: 'round',
+          dashArray: isDirect ? '10 10' : undefined,
         }}
       />
     </>
