@@ -4,12 +4,27 @@ import { io } from 'socket.io-client'
 
 let socket = null
 
+/** Production API host (Vercel cannot proxy WebSockets to Express). */
+const PROD_SOCKET_URL = 'https://srv2224859.hstgr.cloud'
+
 function socketUrl() {
-  const raw =
+  const fromEnv = String(
     process.env.NEXT_PUBLIC_SOCKET_URL ||
-    process.env.NEXT_PUBLIC_BACKEND_URL ||
-    ''
-  return String(raw).replace(/\/$/, '') || undefined
+      process.env.NEXT_PUBLIC_BACKEND_URL ||
+      '',
+  ).replace(/\/$/, '')
+  if (fromEnv) return fromEnv
+
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname
+    // Live site must talk to the VPS — never same-origin on Vercel
+    if (host === 'movingeasy.co.nz' || host === 'www.movingeasy.co.nz') {
+      return PROD_SOCKET_URL
+    }
+  }
+
+  // Local: same origin (custom server.js proxies /socket.io)
+  return undefined
 }
 
 async function fetchSocketToken() {
