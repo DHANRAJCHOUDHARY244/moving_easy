@@ -13,9 +13,14 @@ import shadowUrl from 'leaflet/dist/images/marker-shadow.png'
 
 // Fix default marker icons under bundlers (browser only)
 if (typeof window !== 'undefined') {
-  // @ts-expect-error leaflet private
+  const url = (mod) => (typeof mod === 'string' ? mod : mod?.src)
+  // Must delete — assigning undefined shadows Icon._getIconUrl and crashes.
   delete L.Icon.Default.prototype._getIconUrl
-  L.Icon.Default.mergeOptions({ iconUrl, iconRetinaUrl, shadowUrl })
+  L.Icon.Default.mergeOptions({
+    iconUrl: url(iconUrl),
+    iconRetinaUrl: url(iconRetinaUrl),
+    shadowUrl: url(shadowUrl),
+  })
 }
 
 /**

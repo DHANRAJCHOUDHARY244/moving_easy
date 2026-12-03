@@ -57,15 +57,25 @@ interface LeafletMapInnerProps {
 // ---------------------------------------------------------------------------
 
 import L from 'leaflet'
-import iconUrl from 'leaflet/dist/images/marker-icon.png'
-import iconRetinaUrl from 'leaflet/dist/images/marker-icon-2x.png'
-import shadowUrl from 'leaflet/dist/images/marker-shadow.png'
+import markerIcon from 'leaflet/dist/images/marker-icon.png'
+import markerIconRetina from 'leaflet/dist/images/marker-icon-2x.png'
+import markerShadow from 'leaflet/dist/images/marker-shadow.png'
 
-// @ts-ignore — Leaflet's _getIconUrl is not in the public types
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-;(L.Icon.Default.prototype as any)._getIconUrl = undefined
+function assetUrl(mod: string | { src: string }): string {
+  return typeof mod === 'string' ? mod : mod.src
+}
 
-L.Icon.Default.mergeOptions({ iconUrl, iconRetinaUrl, shadowUrl })
+// Next/webpack breaks Leaflet's default icon path resolver. Delete the broken
+// override (do NOT assign undefined — that shadows Icon._getIconUrl and throws
+// "this._getIconUrl is not a function"), then point at bundled assets.
+delete (L.Icon.Default.prototype as unknown as { _getIconUrl?: unknown })
+  ._getIconUrl
+
+L.Icon.Default.mergeOptions({
+  iconUrl: assetUrl(markerIcon),
+  iconRetinaUrl: assetUrl(markerIconRetina),
+  shadowUrl: assetUrl(markerShadow),
+})
 
 // ---------------------------------------------------------------------------
 // Inner component that uses the route hook
