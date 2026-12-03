@@ -12,6 +12,8 @@ const FILTERS = [
   { key: 'admin', label: 'Admins' },
 ]
 
+const POLL_MS = 45_000
+
 function roleLabel(role) {
   if (role === 'superadmin') return 'Admin'
   if (role === 'admin') return 'Admin'
@@ -34,28 +36,42 @@ export default function LiveOnlineUsers({ title = 'Online users' }) {
 
   useEffect(() => {
     let cancelled = false
-    apiGet('/api/admin/presence/online')
-      .then((data) => {
+
+    async function load() {
+      try {
+        const data = await apiGet('/api/admin/presence/online')
         if (!cancelled) setUsers(data.users || [])
-      })
-      .catch(() => {
+      } catch {
         if (!cancelled) setUsers([])
-      })
+      }
+    }
+
+    load()
+    const poll = setInterval(load, POLL_MS)
     return () => {
       cancelled = true
+      clearInterval(poll)
     }
   }, [])
 
   useEffect(() => {
     const sock = getSocket()
     if (!sock) return
+
     const onUsers = (payload) => {
       setUsers(Array.isArray(payload?.users) ? payload.users : [])
     }
+    const subscribe = () => {
+      sock.emit('presence:subscribe')
+    }
+
     sock.on('presence:users', onUsers)
-    sock.emit('presence:subscribe')
+    sock.on('connect', subscribe)
+    subscribe()
+
     return () => {
       sock.off('presence:users', onUsers)
+      sock.off('connect', subscribe)
     }
   }, [connected])
 
@@ -82,7 +98,11 @@ export default function LiveOnlineUsers({ title = 'Online users' }) {
         <div className="flex items-center gap-2">
           <span
             className={`h-2 w-2 rounded-full ${
-              users.length ? 'bg-emerald-500' : 'bg-slate-300'
+              connected && users.length
+                ? 'bg-emerald-500'
+                : users.length
+                  ? 'bg-amber-400'
+                  : 'bg-slate-300'
             }`}
           />
           <h2 className="text-sm font-semibold text-slate-800">{title}</h2>
@@ -122,7 +142,7 @@ export default function LiveOnlineUsers({ title = 'Online users' }) {
               key={u.id}
               className="flex items-center justify-between gap-3 py-2.5"
             >
-              <div className="min-w-0 flex items-center gap-2.5">
+              <div className="flex min-w-0 items-center gap-2.5">
                 <span className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600">
                   {(u.name || '?').slice(0, 1).toUpperCase()}
                   <span className="absolute bottom-0 right-0 h-2 w-2 rounded-full border border-white bg-emerald-500" />
