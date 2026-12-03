@@ -1,9 +1,8 @@
-import { NextResponse } from 'next/server'
 import { getCurrentUser, homePathForProfile, isStaffAdmin } from '@/lib/auth'
-import { getDb } from '@/lib/db'
+import { NextResponse } from 'next/server'
 
 /**
- * Ensure the current JWT user is an admin / superadmin (re-checked in DB).
+ * Ensure the current JWT user is an admin / superadmin (via Express /api/auth/me).
  */
 export async function requireAdminApi() {
   const session = await getCurrentUser()
@@ -14,14 +13,7 @@ export async function requireAdminApi() {
     }
   }
 
-  const db = getDb()
-  const { data: profile } = await db
-    .from('profiles')
-    .select('id, role, is_admin, is_superadmin, first_name')
-    .eq('id', session.id)
-    .maybeSingle()
-
-  if (!isStaffAdmin(profile)) {
+  if (!isStaffAdmin(session)) {
     return {
       ok: false,
       response: NextResponse.json({ error: 'Forbidden' }, { status: 403 }),
@@ -32,31 +24,26 @@ export async function requireAdminApi() {
     ok: true,
     user: { id: session.id, email: session.email },
     profile: {
-      ...profile,
+      id: session.id,
+      role: session.role,
       is_admin: true,
-      is_superadmin: !!profile.is_superadmin,
+      is_superadmin: !!session.is_superadmin,
+      first_name: session.first_name,
     },
   }
 }
 
 export async function getAdminProfile() {
   const session = await getCurrentUser()
-  if (!session) return null
-
-  const db = getDb()
-  const { data: profile } = await db
-    .from('profiles')
-    .select('id, role, is_admin, is_superadmin, first_name')
-    .eq('id', session.id)
-    .maybeSingle()
-
-  if (!isStaffAdmin(profile)) return null
+  if (!session || !isStaffAdmin(session)) return null
   return {
     user: { id: session.id, email: session.email },
     profile: {
-      ...profile,
+      id: session.id,
+      role: session.role,
       is_admin: true,
-      is_superadmin: !!profile.is_superadmin,
+      is_superadmin: !!session.is_superadmin,
+      first_name: session.first_name,
     },
   }
 }

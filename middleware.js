@@ -87,6 +87,8 @@ export async function middleware(request) {
       return NextResponse.redirect(loginUrl)
     }
 
+    // Edge can only see JWT claims; Express /admin APIs + admin layout
+    // re-check is_admin / is_active from Mongo on every request.
     if (!claims.isAdmin) {
       return NextResponse.redirect(new URL(homeFor(claims), request.url))
     }

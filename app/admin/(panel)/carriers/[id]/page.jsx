@@ -1,62 +1,46 @@
-import { createServiceClient } from '@/lib/db'
+import { serverApiJson } from '@/lib/server-api'
 import Link from 'next/link'
 import { ChevronLeft } from 'lucide-react'
 import ReviewButton from './ReviewButton'
 import ApprovalButtons from '../ApprovalButtons'
 import { privateFileUrl } from '@/lib/upload-rules'
-import { loadChecklist } from '@/lib/carrier-profile'
 import RemindButton from './RemindButton'
-import { getCarrierReviewMeta } from '@/lib/account-flags'
 import PaginatedItems from '@/components/PaginatedItems'
 
 export default async function CarrierDetailPage({ params }) {
   const { id } = await params
-  const supabase = createServiceClient()
 
-  const { data: carrier } = await supabase
-    .from('carrier_profiles')
-    .select('*')
-    .eq('id', id)
-    .single()
-
-  if (!carrier) {
-    return (
-      <div>
-        <Link
-          href="/admin/carriers"
-          className="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-700 mb-4"
-        >
-          <ChevronLeft size={16} />
-          Back to carriers
-        </Link>
-        <p className="text-gray-400 text-sm">Carrier not found.</p>
-      </div>
-    )
+  let pageData
+  try {
+    pageData = await serverApiJson(`/api/pages/admin-carrier/${id}`)
+  } catch (err) {
+    if (err.status === 404) {
+      return (
+        <div>
+          <Link
+            href="/admin/carriers"
+            className="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-700 mb-4"
+          >
+            <ChevronLeft size={16} />
+            Back to carriers
+          </Link>
+          <p className="text-gray-400 text-sm">Carrier not found.</p>
+        </div>
+      )
+    }
+    throw err
   }
 
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('email, phone, first_name, last_name, role, created_at')
-    .eq('id', id)
-    .maybeSingle()
+  const carrier = pageData.carrier
+  const profile = pageData.profile
+  const documents = pageData.documents ?? []
+  const insurance = pageData.insurance ?? []
+  const telephones = pageData.telephones ?? []
+  const checklist = pageData.checklist ?? { complete: false, missing: [], percent: 0, doneCount: 0, total: 0 }
+  const reviewMeta = pageData.reviewMeta ?? { rejection_reason: null }
 
   const authEmail = profile?.email || null
   const authPhone = profile?.phone || null
-
-  const [{ data: documents }, { data: insurance }, { data: telephones }] =
-    await Promise.all([
-      supabase
-        .from('carrier_documents')
-        .select('*')
-        .eq('carrier_id', id)
-        .order('created_at', { ascending: false }),
-      supabase
-        .from('carrier_insurance')
-        .select('*')
-        .eq('carrier_id', id)
-        .order('created_at', { ascending: false }),
-      supabase.from('carrier_telephones').select('*').eq('carrier_id', id),
-    ])
 
   const email = authEmail || '—'
   const phone =
@@ -67,10 +51,7 @@ export default async function CarrierDetailPage({ params }) {
     telephones?.[0]?.phone ||
     '—'
 
-  // Parse photos array from carrier_profiles
   const photos = Array.isArray(carrier.photos) ? carrier.photos : []
-  const checklist = await loadChecklist(carrier.id)
-  const reviewMeta = await getCarrierReviewMeta(carrier.id)
   const categories = Array.isArray(carrier.service_categories)
     ? carrier.service_categories
     : []

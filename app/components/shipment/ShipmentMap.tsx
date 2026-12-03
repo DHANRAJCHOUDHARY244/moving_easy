@@ -33,6 +33,7 @@
 import { memo, useMemo } from 'react'
 import { LeafletMap } from '@/components/maps'
 import type { Location } from '@/types/maps'
+import type { RouteData } from '@/types/routing'
 
 // ---------------------------------------------------------------------------
 // Props
@@ -57,8 +58,16 @@ interface ShipmentMapProps {
   /** Delivery longitude. */
   deliveryLng: number
 
+  pickupFloor?: string | null
+  deliveryFloor?: string | null
+  pickupAccess?: string | null
+  deliveryAccess?: string | null
+
   /** Whether to fetch and display the driving route polyline. */
   showRoute?: boolean
+
+  /** Persisted job route — avoids re-fetch when available. */
+  initialRoute?: RouteData | null
 
   /**
    * Whether the map responds to user interaction.
@@ -86,8 +95,15 @@ function toLocation(
   address: string,
   lat: number,
   lng: number,
+  extra?: { floor?: string | null; accessNote?: string | null },
 ): Location {
-  return { address, latitude: lat, longitude: lng }
+  return {
+    address,
+    latitude: lat,
+    longitude: lng,
+    floor: extra?.floor || null,
+    accessNote: extra?.accessNote || null,
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -101,19 +117,32 @@ const ShipmentMap = memo(function ShipmentMap({
   deliveryAddress,
   deliveryLat,
   deliveryLng,
+  pickupFloor = null,
+  deliveryFloor = null,
+  pickupAccess = null,
+  deliveryAccess = null,
   showRoute = false,
+  initialRoute = null,
   interactive = true,
   height = '400px',
   className = '',
 }: ShipmentMapProps) {
   const pickup = useMemo(
-    () => toLocation(pickupAddress, pickupLat, pickupLng),
-    [pickupAddress, pickupLat, pickupLng],
+    () =>
+      toLocation(pickupAddress, pickupLat, pickupLng, {
+        floor: pickupFloor,
+        accessNote: pickupAccess,
+      }),
+    [pickupAddress, pickupLat, pickupLng, pickupFloor, pickupAccess],
   )
 
   const delivery = useMemo(
-    () => toLocation(deliveryAddress, deliveryLat, deliveryLng),
-    [deliveryAddress, deliveryLat, deliveryLng],
+    () =>
+      toLocation(deliveryAddress, deliveryLat, deliveryLng, {
+        floor: deliveryFloor,
+        accessNote: deliveryAccess,
+      }),
+    [deliveryAddress, deliveryLat, deliveryLng, deliveryFloor, deliveryAccess],
   )
 
   return (
@@ -121,6 +150,7 @@ const ShipmentMap = memo(function ShipmentMap({
       pickup={pickup}
       delivery={delivery}
       showRoute={showRoute}
+      initialRoute={initialRoute}
       interactive={interactive}
       scrollWheelZoom={interactive}
       showZoomControl={interactive}

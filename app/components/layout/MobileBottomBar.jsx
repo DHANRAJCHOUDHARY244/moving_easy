@@ -10,11 +10,11 @@ import {
   LayoutDashboard,
   Truck,
   MessageSquare,
-  Users,
   LogIn,
   Calculator,
   Settings,
   Wallet,
+  Headphones,
 } from 'lucide-react'
 
 function itemActive(pathname, href, exact = false) {
@@ -57,7 +57,7 @@ function tabsFor({ role, isAdmin, unreadCount, pendingCarriers }) {
         icon: Truck,
         badge: pendingCarriers,
       },
-      { href: '/admin/members', label: 'Members', icon: Users },
+      { href: '/admin/support', label: 'Support', icon: Headphones },
       {
         href: '/admin/settings',
         label: 'Settings',
@@ -76,7 +76,7 @@ function tabsFor({ role, isAdmin, unreadCount, pendingCarriers }) {
         icon: MessageSquare,
         badge: unreadCount,
       },
-      { href: '/dashboard/carrier/wallet', label: 'Wallet', icon: Wallet },
+      { href: '/dashboard/carrier/support', label: 'Support', icon: Headphones },
       {
         href: '/dashboard/carrier/settings',
         label: 'Settings',
@@ -89,7 +89,7 @@ function tabsFor({ role, isAdmin, unreadCount, pendingCarriers }) {
       { href: '/', label: 'Home', icon: Home, exact: true },
       { href: '/get-prices', label: 'Get quote', icon: Calculator },
       { href: '/dashboard/jobs', label: 'My jobs', icon: Package, badge: unreadCount },
-      { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, exact: true },
+      { href: '/dashboard/support', label: 'Support', icon: Headphones },
       { href: '/dashboard/account', label: 'Account', icon: User },
     ]
   }

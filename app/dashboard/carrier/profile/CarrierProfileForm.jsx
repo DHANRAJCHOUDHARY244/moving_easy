@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { apiPatch, ApiError } from '@/lib/api/client'
 
 const PAYMENT_OPTIONS = ['Cash', 'Bank Transfer', 'Card', 'UPI', 'Cheque']
 
@@ -124,24 +125,19 @@ export default function CarrierProfileForm({ carrier }) {
   const handleSave = async () => {
     setSaving(true)
     setError('')
-    const res = await fetch('/api/carriers/profile/update', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+    try {
+      await apiPatch('/api/carriers/profile/update', {
         public_name: publicName,
         profile_description: description,
         payment_methods: paymentMethods,
         service_categories: serviceCategories,
         service_cities: serviceCities,
-      }),
-    })
-    const data = await res.json()
-    if (!res.ok) {
-      setError(data.error ?? 'Failed to save.')
-    } else {
+      })
       setSuccess(true)
       setTimeout(() => setSuccess(false), 3000)
       router.refresh()
+    } catch (e) {
+      setError(e instanceof ApiError ? e.data?.error ?? e.message : 'Failed to save.')
     }
     setSaving(false)
   }

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
+import { apiPatch, ApiError } from '@/lib/api/client'
 import {
   CalendarClock,
   ChevronDown,
@@ -133,20 +134,17 @@ function useAmend(quoteId, onClose) {
   async function submit(payload, successMsg) {
     setBusy(true)
     setError('')
-    const res = await fetch(`/api/quotes/${quoteId}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    })
-    const data = await res.json().catch(() => ({}))
-    setBusy(false)
-    if (!res.ok) {
-      setError(data.error || 'Something went wrong')
-      return
+    try {
+      await apiPatch(`/api/quotes/${quoteId}`, payload)
+      toast.success(successMsg)
+      onClose()
+      router.refresh()
+    } catch (e) {
+      setError(
+        e instanceof ApiError ? e.data?.error || e.message : 'Something went wrong',
+      )
     }
-    toast.success(successMsg)
-    onClose()
-    router.refresh()
+    setBusy(false)
   }
 
   return { busy, error, setError, submit }

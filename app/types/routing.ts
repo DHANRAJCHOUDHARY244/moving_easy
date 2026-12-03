@@ -16,6 +16,13 @@
  *
  * Contains the polyline coordinates and the distance / duration summary.
  */
+export interface RouteStep {
+  instruction: string
+  name?: string | null
+  distance: number
+  duration: number
+}
+
 export interface RouteData {
   /** Array of [longitude, latitude] pairs defining the route path. */
   coordinates: [number, number][]
@@ -25,6 +32,12 @@ export interface RouteData {
 
   /** Total estimated travel time in seconds. */
   durationSeconds: number
+
+  /** Optional turn-by-turn steps. */
+  steps?: RouteStep[]
+
+  /** Short “via Road A · Road B” label. */
+  via?: string | null
 }
 
 // ---------------------------------------------------------------------------

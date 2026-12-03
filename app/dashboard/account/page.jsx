@@ -1,5 +1,5 @@
-import { createClient } from '@/lib/db'
 import { getAuthUser, getCurrentUser } from '@/lib/auth'
+import { serverApiJson } from '@/lib/server-api'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import AccountForm from './AccountForm'
@@ -8,38 +8,21 @@ import LogoutButton from '../LogoutButton'
 export default async function AccountPage() {
   const session = await getCurrentUser()
   const user = await getAuthUser()
-  const supabase = await createClient()
   if (!session || !user) redirect('/login')
 
-  const isAdmin = !!session.is_admin
-
-  const [{ data: profile }, { count: jobCount }] = await Promise.all([
-    supabase
-      .from('profiles')
-      .select(
-        'first_name, last_name, phone, role, created_at, avatar_url, date_of_birth, timezone, email, email_verified_at, is_admin, is_superadmin',
-      )
-      .eq('id', user.id)
-      .single(),
-    supabase
-      .from('jobs')
-      .select('*', { count: 'exact', head: true })
-      .eq('customer_id', user.id),
-  ])
-
-  let carrierProfile = null
-  if (profile?.role === 'carrier') {
-    const { data: cp } = await supabase
-      .from('carrier_profiles')
-      .select(
-        'public_name, profile_description, service_categories, service_cities, payment_methods, application_status, city, photos',
-      )
-      .eq('id', user.id)
-      .maybeSingle()
-    carrierProfile = cp
+  let data
+  try {
+    data = await serverApiJson('/api/pages/account')
+  } catch (err) {
+    if (err.status === 401) redirect('/login')
+    throw err
   }
 
-  const isCarrier = profile?.role === 'carrier'
+  const profile = data.profile
+  const jobCount = data.jobCount ?? 0
+  const carrierProfile = data.carrierProfile
+  const isAdmin = !!data.isAdmin
+  const isCarrier = !!data.isCarrier
 
   return (
     <div className="max-w-3xl mx-auto px-4 pb-8 pt-6 sm:pt-10">

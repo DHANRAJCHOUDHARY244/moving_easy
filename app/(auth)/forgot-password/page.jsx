@@ -11,6 +11,7 @@ import {
   otpSchema,
   resetPasswordSchema,
 } from '@/lib/validations/auth'
+import { apiPost, ApiError } from '@/lib/api/client'
 
 const STEPS = ['email', 'otp', 'password']
 
@@ -37,14 +38,12 @@ export default function ForgotPasswordPage() {
 
   async function sendOtp(data) {
     setBanner('')
-    const res = await fetch('/api/auth/forgot-password', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: data.email }),
-    })
-    const json = await res.json().catch(() => ({}))
-    if (!res.ok) {
-      emailForm.setError('root', { message: json.error || 'Could not send code' })
+    try {
+      await apiPost('/api/auth/forgot-password', { email: data.email })
+    } catch (e) {
+      emailForm.setError('root', {
+        message: e instanceof ApiError ? e.data?.error || e.message : 'Could not send code',
+      })
       return
     }
     setEmail(data.email.trim().toLowerCase())
@@ -54,19 +53,18 @@ export default function ForgotPasswordPage() {
 
   async function verifyOtpStep(data) {
     setBanner('')
-    const res = await fetch('/api/auth/verify-otp', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+    try {
+      await apiPost('/api/auth/verify-otp', {
         email,
         otp: data.otp.trim(),
         purpose: 'FORGOT_PASSWORD_OTP',
-      }),
-    })
-    const json = await res.json().catch(() => ({}))
-    if (!res.ok) {
+      })
+    } catch (e) {
       otpForm.setError('root', {
-        message: json.error || 'Invalid or expired code. Try again.',
+        message:
+          e instanceof ApiError
+            ? e.data?.error || e.message
+            : 'Invalid or expired code. Try again.',
       })
       return
     }
@@ -76,19 +74,16 @@ export default function ForgotPasswordPage() {
 
   async function savePassword(data) {
     setBanner('')
-    const res = await fetch('/api/auth/reset-password', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({
+    try {
+      await apiPost('/api/auth/reset-password', {
         email,
         password: data.password,
         confirmPassword: data.confirmPassword,
-      }),
-    })
-    const json = await res.json().catch(() => ({}))
-    if (!res.ok) {
-      passwordForm.setError('root', { message: json.error || 'Could not update password' })
+      })
+    } catch (e) {
+      passwordForm.setError('root', {
+        message: e instanceof ApiError ? e.data?.error || e.message : 'Could not update password',
+      })
       return
     }
     setDone(true)
@@ -103,14 +98,12 @@ export default function ForgotPasswordPage() {
     if (!email) return
     setBanner('')
     otpForm.clearErrors()
-    const res = await fetch('/api/auth/forgot-password', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email }),
-    })
-    const json = await res.json().catch(() => ({}))
-    if (!res.ok) {
-      otpForm.setError('root', { message: json.error || 'Could not resend' })
+    try {
+      await apiPost('/api/auth/forgot-password', { email })
+    } catch (e) {
+      otpForm.setError('root', {
+        message: e instanceof ApiError ? e.data?.error || e.message : 'Could not resend',
+      })
       return
     }
     setBanner(`A new code was sent to ${email}.`)

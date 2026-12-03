@@ -1,5 +1,5 @@
-import { createClient } from '@/lib/db'
 import { getAuthUser } from '@/lib/auth'
+import { serverApiJson } from '@/lib/server-api'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import ListPagination from '@/components/ListPagination'
@@ -11,25 +11,16 @@ export default async function MyJobsPage({ searchParams }) {
   const sp = await searchParams
   let { page, pageSize } = parseListPage(sp)
 
-  const supabase = await createClient()
+  const qs = new URLSearchParams({
+    page: String(page),
+    pageSize: String(pageSize),
+  })
 
-  const { count } = await supabase
-    .from('jobs')
-    .select('*', { count: 'exact', head: true })
-    .eq('customer_id', user.id)
-
-  const total = count ?? 0
-  const totalPages = Math.max(1, Math.ceil(total / pageSize) || 1)
-  if (page > totalPages && total > 0) page = totalPages
-
-  const from = (page - 1) * pageSize
-  const to = from + pageSize - 1
-  const { data: jobs } = await supabase
-    .from('jobs')
-    .select('*, quotes(count)')
-    .eq('customer_id', user.id)
-    .order('created_at', { ascending: false })
-    .range(from, to)
+  const data = await serverApiJson(`/api/pages/customer-jobs?${qs}`)
+  page = data.page ?? page
+  pageSize = data.pageSize ?? pageSize
+  const total = data.total ?? 0
+  const jobs = data.jobs ?? []
 
   return (
     <div className="mx-auto max-w-3xl px-4 pb-8 pt-6 sm:pt-8">

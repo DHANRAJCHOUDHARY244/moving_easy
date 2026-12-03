@@ -9,6 +9,7 @@ import {
   Package,
   Wallet,
   User,
+  Headphones,
 } from 'lucide-react'
 
 const NAV = [
@@ -17,6 +18,7 @@ const NAV = [
   { href: '/dashboard/carrier/quotes', label: 'Quotes', icon: MessageSquare },
   { href: '/dashboard/carrier/bookings', label: 'Bookings', icon: Package },
   { href: '/dashboard/carrier/wallet', label: 'Wallet', icon: Wallet },
+  { href: '/dashboard/carrier/support', label: 'Support', icon: Headphones },
   { href: '/dashboard/carrier/settings', label: 'Settings', icon: User },
 ]
 

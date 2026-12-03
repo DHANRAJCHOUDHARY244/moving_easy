@@ -23,7 +23,6 @@ function isHostedContainer() {
   if (process.env.FORCE_PROD === '1') return true
   if (fs.existsSync('/.dockerenv')) return true
   const h = String(process.env.HOSTNAME || '')
-  // Docker short IDs like 46ce39a20b5f
   if (/^[a-f0-9]{12}$/i.test(h)) return true
   if (/airoapp|godaddy|c37\.airo/i.test(h)) return true
   if (process.env.AIRO_PREVIEW === '1') return true
@@ -70,7 +69,7 @@ if (hosted) {
   console.log('[boot] hosted container detected — production + webpack')
 }
 
-if (!hasModule('next') || !hasModule('socket.io') || !hasModule('jose')) {
+if (!hasModule('next') || !hasModule('http-proxy') || !hasModule('jose')) {
   console.log('[boot] dependencies missing — installing…')
   run('npm', ['install', '--no-audit', '--no-fund'])
 }

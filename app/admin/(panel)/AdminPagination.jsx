@@ -31,9 +31,11 @@ export default function AdminPagination({
   }
 
   const btn =
-    'inline-flex items-center justify-center min-w-[2.25rem] h-9 px-3 rounded-lg border text-sm font-medium transition-colors'
-  const idle = 'border-slate-200 bg-white text-slate-700 hover:border-teal-500'
-  const active = 'border-slate-900 bg-slate-900 text-white'
+    'inline-flex items-center justify-center min-w-[2.25rem] h-9 px-3 rounded-xl border text-sm font-semibold transition-colors'
+  const idle =
+    'border-teal-100 bg-white text-slate-600 hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800'
+  const active =
+    'border-teal-600 bg-teal-600 text-white shadow-sm shadow-teal-600/25'
 
   const windowSize = 5
   let start = Math.max(1, safePage - Math.floor(windowSize / 2))

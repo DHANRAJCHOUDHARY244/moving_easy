@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import { Plus, Trash2, Shield, Upload } from 'lucide-react'
 import { insuranceSchema } from '../schemas'
 import { ACCEPT, checkFileClient } from '@/lib/upload-rules'
+import { apiDelete, apiPost, apiUpload, ApiError } from '@/lib/api/client'
 
 export default function InsuranceTab({ carrierId, insurance: initial }) {
   const [policies, setPolicies] = useState(initial ?? [])
@@ -40,58 +41,46 @@ export default function InsuranceTab({ carrierId, insurance: initial }) {
     if (proofFile) {
       const formData = new FormData()
       formData.append('file', proofFile)
-      const uploadRes = await fetch('/api/carriers/settings/documents', {
-        method: 'POST',
-        body: formData,
-      })
-      if (uploadRes.ok) {
-        const json = await uploadRes.json()
+      try {
+        const json = await apiUpload('/api/carriers/settings/documents', formData)
         proofUrl = json.data.file_url
         proofKey = json.data.file_key
-      } else {
-        const err = await uploadRes.json()
-        toast.error(err.error || 'Failed to upload proof file')
+      } catch (e) {
+        toast.error(
+          e instanceof ApiError ? e.data?.error || e.message : 'Failed to upload proof file',
+        )
         setUploading(false)
         return
       }
     }
 
-    const res = await fetch('/api/carriers/settings/insurance', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+    try {
+      const json = await apiPost('/api/carriers/settings/insurance', {
         provider_name: data.provider_name,
         coverage_amount: data.coverage_amount,
         goods_and_transit_provider: data.goods_and_transit_provider,
         goods_and_transit_amount: data.goods_and_transit_amount,
         proof_url: proofUrl,
         proof_key: proofKey,
-      }),
-    })
-
-    if (res.ok) {
-      const json = await res.json()
+      })
       setPolicies((prev) => [...prev, json.data])
       reset()
       setProofFile(null)
       setShowAdd(false)
       setFileInputKey((k) => k + 1)
       toast.success('Insurance policy added')
-    } else {
-      const err = await res.json()
-      toast.error(err.error ?? 'Failed to add')
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.data?.error ?? e.message : 'Failed to add')
     }
     setUploading(false)
   }
 
   async function handleDelete(id) {
-    const res = await fetch(`/api/carriers/settings/insurance/${id}`, {
-      method: 'DELETE',
-    })
-    if (res.ok) {
+    try {
+      await apiDelete(`/api/carriers/settings/insurance/${id}`)
       setPolicies((prev) => prev.filter((p) => p.id !== id))
       toast.success('Policy removed')
-    } else {
+    } catch {
       toast.error('Failed to remove')
     }
   }

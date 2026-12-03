@@ -1,18 +1,22 @@
-import { createServiceClient } from '@/lib/db'
-import { connectMongo } from '@/lib/mongo'
-import { WalletTransaction } from '@/models/WalletTransaction'
+import { serverApiJson } from '@/lib/server-api'
 import AdminPagination, { parseAdminPage } from '../AdminPagination'
+import {
+  AdminOpsHero,
+  AdminOpsPanel,
+  AdminOpsPrimaryButton,
+  AdminOpsShell,
+} from '../_ui/AdminOpsChrome'
 
 const TYPE_STYLES = {
-  topup: 'bg-green-100 text-green-700',
-  fee_deduction: 'bg-red-100 text-red-600',
-  refund: 'bg-blue-100 text-blue-700',
+  topup: 'bg-emerald-100 text-emerald-800 ring-emerald-200',
+  fee_deduction: 'bg-rose-100 text-rose-700 ring-rose-200',
+  refund: 'bg-sky-100 text-sky-800 ring-sky-200',
 }
 
 const TYPE_LABELS = {
-  topup: '⬆️ Top-up',
-  fee_deduction: '💸 Platform Fee',
-  refund: '↩️ Refund',
+  topup: 'Top-up',
+  fee_deduction: 'Platform fee',
+  refund: 'Refund',
 }
 
 export default async function AdminTransactionsPage({ searchParams }) {
@@ -21,112 +25,109 @@ export default async function AdminTransactionsPage({ searchParams }) {
     defaultSize: 10,
     sizes: [10, 25, 50],
   })
-  const supabase = createServiceClient()
+  const qs = new URLSearchParams({
+    page: String(page),
+    pageSize: String(pageSize),
+  })
 
-  await connectMongo()
-  const [topupAgg, feeAgg, totalCount] = await Promise.all([
-    WalletTransaction.aggregate([
-      { $match: { type: 'topup', deletedAt: null } },
-      { $group: { _id: null, sum: { $sum: '$amount' }, n: { $sum: 1 } } },
-    ]),
-    WalletTransaction.aggregate([
-      { $match: { type: 'fee_deduction', deletedAt: null } },
-      { $group: { _id: null, sum: { $sum: '$amount' }, n: { $sum: 1 } } },
-    ]),
-    WalletTransaction.countDocuments({ deletedAt: null }),
-  ])
-
-  const totalTopups = Number(topupAgg[0]?.sum || 0)
-  const totalFees = Number(feeAgg[0]?.sum || 0)
-  const total = totalCount || 0
-  const totalPages = Math.max(1, Math.ceil(total / pageSize) || 1)
-  if (page > totalPages && total > 0) page = totalPages
-
-  const from = (page - 1) * pageSize
-  const to = from + pageSize - 1
-  const { data: transactions } = await supabase
-    .from('wallet_transactions')
-    .select('*')
-    .order('created_at', { ascending: false })
-    .range(from, to)
+  const data = await serverApiJson(`/api/pages/admin-transactions?${qs}`)
+  page = data.page ?? page
+  pageSize = data.pageSize ?? pageSize
+  const totalTopups = data.totalTopups ?? 0
+  const totalFees = data.totalFees ?? 0
+  const total = data.total ?? 0
+  const transactions = data.transactions ?? []
 
   return (
-    <div>
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-xl font-bold">Transactions</h1>
-        <form className="flex items-center gap-2">
-          <select
-            name="pageSize"
-            defaultValue={String(pageSize)}
-            className="rounded-lg border border-gray-200 px-3 py-2 text-sm"
-          >
-            {[10, 25, 50].map((n) => (
-              <option key={n} value={n}>
-                {n} / page
-              </option>
-            ))}
-          </select>
-          <button
-            type="submit"
-            className="rounded-lg bg-zinc-900 px-3 py-2 text-sm text-white"
-          >
-            Apply
-          </button>
-        </form>
-      </div>
+    <AdminOpsShell>
+      <AdminOpsHero
+        eyebrow="Wallet ledger"
+        title="Transactions"
+        description="A clear view of top-ups, platform fees, and refunds across carrier wallets."
+        stats={[
+          { label: 'Top-ups', value: `$${totalTopups.toFixed(0)}` },
+          { label: 'Fees', value: `$${totalFees.toFixed(0)}` },
+          { label: 'Rows', value: total },
+          { label: 'Page', value: page },
+        ]}
+      />
 
-      <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-xl border border-green-200 bg-green-50 p-5">
-          <p className="text-2xl font-bold text-green-700">
-            ${totalTopups.toFixed(2)}
-          </p>
-          <p className="mt-1 text-sm text-gray-500">Total top-ups</p>
+      <AdminOpsPanel
+        title="Page size"
+        className="mb-5"
+        action={
+          <form className="flex items-center gap-2">
+            <select
+              name="pageSize"
+              defaultValue={String(pageSize)}
+              className="rounded-xl border border-teal-100 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-teal-400 focus:ring-2 focus:ring-teal-200"
+            >
+              {[10, 25, 50].map((n) => (
+                <option key={n} value={n}>
+                  {n} / page
+                </option>
+              ))}
+            </select>
+            <AdminOpsPrimaryButton type="submit" className="!py-2">
+              Apply
+            </AdminOpsPrimaryButton>
+          </form>
+        }
+      >
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="rounded-xl border border-emerald-100 bg-emerald-50/70 p-4">
+            <p className="text-2xl font-bold text-emerald-700">
+              ${totalTopups.toFixed(2)}
+            </p>
+            <p className="mt-1 text-sm text-slate-500">Total top-ups</p>
+          </div>
+          <div className="rounded-xl border border-rose-100 bg-rose-50/70 p-4">
+            <p className="text-2xl font-bold text-rose-600">
+              ${totalFees.toFixed(2)}
+            </p>
+            <p className="mt-1 text-sm text-slate-500">Platform fees</p>
+          </div>
+          <div className="rounded-xl border border-teal-100 bg-teal-50/50 p-4">
+            <p className="text-2xl font-bold text-teal-800">{total}</p>
+            <p className="mt-1 text-sm text-slate-500">All transactions</p>
+          </div>
         </div>
-        <div className="rounded-xl border border-red-200 bg-red-50 p-5">
-          <p className="text-2xl font-bold text-red-600">
-            ${totalFees.toFixed(2)}
-          </p>
-          <p className="mt-1 text-sm text-gray-500">Platform fees collected</p>
-        </div>
-        <div className="rounded-xl border border-gray-200 bg-white p-5">
-          <p className="text-2xl font-bold text-gray-900">{total}</p>
-          <p className="mt-1 text-sm text-gray-500">Total transactions</p>
-        </div>
-      </div>
+      </AdminOpsPanel>
 
       {!transactions?.length ? (
-        <p className="py-20 text-center text-sm text-gray-400">
+        <div className="rounded-2xl border border-dashed border-teal-200 bg-white/80 py-20 text-center text-sm text-slate-500">
           No transactions yet.
-        </p>
+        </div>
       ) : (
         <>
           <div className="space-y-2.5 md:hidden">
             {transactions.map((tx) => (
               <div
                 key={tx.id}
-                className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
+                className="rounded-2xl border border-teal-100 bg-white p-4 shadow-sm"
               >
                 <div className="flex items-start justify-between gap-3">
                   <span
-                    className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-                      TYPE_STYLES[tx.type] ?? 'bg-gray-100 text-gray-500'
+                    className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 ring-inset ${
+                      TYPE_STYLES[tx.type] ??
+                      'bg-slate-100 text-slate-500 ring-slate-200'
                     }`}
                   >
                     {TYPE_LABELS[tx.type] ?? tx.type}
                   </span>
                   <span
                     className={`font-bold tabular-nums ${
-                      tx.type === 'topup' ? 'text-green-600' : 'text-red-500'
+                      tx.type === 'topup' ? 'text-emerald-600' : 'text-rose-500'
                     }`}
                   >
                     {tx.type === 'topup' ? '+' : '-'}$
                     {Number(tx.amount).toFixed(2)}
                   </span>
                 </div>
-                <p className="mt-2 line-clamp-2 text-sm text-zinc-700">
+                <p className="mt-2 line-clamp-2 text-sm text-slate-700">
                   {tx.description || '—'}
                 </p>
-                <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-zinc-400">
+                <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-slate-400">
                   <span className="truncate font-mono">
                     {tx.carrier_id
                       ? tx.carrier_id.slice(0, 8) + '…'
@@ -145,47 +146,48 @@ export default async function AdminTransactionsPage({ searchParams }) {
             ))}
           </div>
 
-          <div className="hidden overflow-hidden rounded-xl border border-gray-200 bg-white md:block">
+          <div className="hidden overflow-hidden rounded-2xl border border-teal-100 bg-white shadow-sm md:block">
             <div className="overflow-x-auto">
               <table className="w-full min-w-[640px] text-sm">
                 <thead>
-                  <tr className="border-b border-gray-100 bg-gray-50">
-                    <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
+                  <tr className="border-b border-teal-50 bg-teal-50/60">
+                    <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-teal-800">
                       Type
                     </th>
-                    <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
+                    <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-teal-800">
                       Description
                     </th>
-                    <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
-                      Carrier ID
+                    <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-teal-800">
+                      Carrier
                     </th>
-                    <th className="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wide text-gray-500">
+                    <th className="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wide text-teal-800">
                       Amount
                     </th>
-                    <th className="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wide text-gray-500">
+                    <th className="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wide text-teal-800">
                       Date
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-50">
+                <tbody className="divide-y divide-teal-50">
                   {transactions.map((tx) => (
                     <tr
                       key={tx.id}
-                      className="transition-colors hover:bg-gray-50"
+                      className="transition-colors hover:bg-teal-50/40"
                     >
                       <td className="px-5 py-4">
                         <span
-                          className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-                            TYPE_STYLES[tx.type] ?? 'bg-gray-100 text-gray-500'
+                          className={`rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${
+                            TYPE_STYLES[tx.type] ??
+                            'bg-slate-100 text-slate-500 ring-slate-200'
                           }`}
                         >
                           {TYPE_LABELS[tx.type] ?? tx.type}
                         </span>
                       </td>
-                      <td className="max-w-[200px] truncate px-5 py-4 text-gray-500">
+                      <td className="max-w-[200px] truncate px-5 py-4 text-slate-600">
                         {tx.description}
                       </td>
-                      <td className="px-5 py-4 font-mono text-xs text-gray-400">
+                      <td className="px-5 py-4 font-mono text-xs text-slate-400">
                         {tx.carrier_id
                           ? tx.carrier_id.slice(0, 8) + '...'
                           : '—'}
@@ -194,15 +196,15 @@ export default async function AdminTransactionsPage({ searchParams }) {
                         <span
                           className={`font-bold ${
                             tx.type === 'topup'
-                              ? 'text-green-600'
-                              : 'text-red-500'
+                              ? 'text-emerald-600'
+                              : 'text-rose-500'
                           }`}
                         >
                           {tx.type === 'topup' ? '+' : '-'}$
                           {Number(tx.amount).toFixed(2)}
                         </span>
                       </td>
-                      <td className="whitespace-nowrap px-5 py-4 text-right text-xs text-gray-400">
+                      <td className="whitespace-nowrap px-5 py-4 text-right text-xs text-slate-500">
                         {new Date(tx.created_at).toLocaleDateString('en-NZ', {
                           day: 'numeric',
                           month: 'short',
@@ -226,6 +228,6 @@ export default async function AdminTransactionsPage({ searchParams }) {
           />
         </>
       )}
-    </div>
+    </AdminOpsShell>
   )
 }

@@ -10,6 +10,7 @@ import {
   platformFee,
   walletCoverageError,
 } from '@/lib/quotes'
+import { apiPost, ApiError } from '@/lib/api/client'
 
 export default function QuoteForm({
   jobId,
@@ -80,20 +81,28 @@ export default function QuoteForm({
     setErrorReason('')
 
     try {
-      const res = await fetch('/api/quotes/create', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        credentials: 'include',
-        body: JSON.stringify({
+      let data
+      try {
+        data = await apiPost('/api/quotes/create', {
           jobId,
           price: Number(price),
           message,
-        }),
-      })
-
-      const data = await res.json()
+        })
+      } catch (e) {
+        const errData = e instanceof ApiError ? e.data : {}
+        if (errData.insufficientBalance) {
+          setError(errData.error || 'Insufficient wallet balance')
+          setErrorReason(errData.reason || '')
+          toast.error(errData.reason || errData.error || 'Insufficient wallet balance', {
+            duration: 7000,
+          })
+        } else {
+          setError(errData?.error || e.message || 'Could not submit quote')
+          setErrorReason(errData?.reason || '')
+        }
+        setLoading(false)
+        return
+      }
 
       if (data.insufficientBalance) {
         setError(data.error || 'Insufficient wallet balance')

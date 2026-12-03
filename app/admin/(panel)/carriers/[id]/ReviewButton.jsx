@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { Check, X, Loader2 } from 'lucide-react'
+import { apiPost, ApiError } from '@/lib/api/client'
 
 export default function ReviewButton({ type, id, carrierId }) {
   const [loading, setLoading] = useState(null) // 'approve' | 'disapprove' | null
@@ -12,26 +13,15 @@ export default function ReviewButton({ type, id, carrierId }) {
   const handleReview = async (status) => {
     setLoading(status)
     try {
-      const res = await fetch(`/api/admin/review/${type}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id, status }),
-      })
-
-      const data = await res.json()
-
-      if (!res.ok) {
-        toast.error(data.error || 'Failed to update')
-        setLoading(null)
-        return
-      }
+      await apiPost(`/api/admin/review/${type}`, { id, status })
 
       toast.success(
         `${type === 'document' ? 'Document' : 'Insurance'} ${status === 'approved' ? 'approved' : 'disapproved'}`,
       )
       router.refresh()
-    } catch {
-      toast.error('Network error')
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.data?.error || e.message : 'Network error')
+      setLoading(null)
     }
     setLoading(null)
   }

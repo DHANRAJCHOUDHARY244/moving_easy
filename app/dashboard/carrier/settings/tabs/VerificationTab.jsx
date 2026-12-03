@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { Upload, FileText, Clock, CheckCircle, XCircle, Trash2 } from 'lucide-react'
 import { DOCUMENT_TYPES } from '../schemas'
 import { ACCEPT, checkFileClient } from '@/lib/upload-rules'
+import { apiDelete, apiUpload, ApiError } from '@/lib/api/client'
 
 export default function VerificationTab({ carrierId, documents: initial }) {
   const [documents, setDocuments] = useState(initial ?? [])
@@ -28,33 +29,22 @@ export default function VerificationTab({ carrierId, documents: initial }) {
     formData.append('document_type', docType)
 
     try {
-      const res = await fetch('/api/carriers/settings/documents', {
-        method: 'POST',
-        body: formData,
-      })
-      if (res.ok) {
-        const json = await res.json()
-        setDocuments((prev) => [...prev, json.data])
-        toast.success('Document uploaded')
-        if (fileRef.current) fileRef.current.value = ''
-      } else {
-        const err = await res.json()
-        toast.error(err.error ?? 'Upload failed')
-      }
-    } catch {
-      toast.error('Upload failed')
+      const json = await apiUpload('/api/carriers/settings/documents', formData)
+      setDocuments((prev) => [...prev, json.data])
+      toast.success('Document uploaded')
+      if (fileRef.current) fileRef.current.value = ''
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.data?.error ?? e.message : 'Upload failed')
     }
     setUploading(false)
   }
 
   async function handleDelete(id) {
-    const res = await fetch(`/api/carriers/settings/documents/${id}`, {
-      method: 'DELETE',
-    })
-    if (res.ok) {
+    try {
+      await apiDelete(`/api/carriers/settings/documents/${id}`)
       setDocuments((prev) => prev.filter((d) => d.id !== id))
       toast.success('Document removed')
-    } else {
+    } catch {
       toast.error('Failed to remove')
     }
   }

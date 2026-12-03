@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { apiPost, ApiError } from '@/lib/api/client'
 
 const JOB_TYPE_LABELS = {
   home_move: 'Home Move',
@@ -102,24 +103,15 @@ export default function Step4Review({ wizard }) {
         photos,
       }
 
-      const res = await fetch('/api/jobs/create', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        credentials: 'include',
-        body: JSON.stringify(payload),
-      })
-
-      const data = await res.json()
-
-      if (res.status === 401) {
-        router.push('/login?redirect=/get-prices')
-        return
-      }
-
-      if (!res.ok) {
-        setError(data.error || 'Something went wrong.')
+      let data
+      try {
+        data = await apiPost('/api/jobs/create', payload)
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 401) {
+          router.push('/login?redirect=/get-prices')
+          return
+        }
+        setError(e instanceof ApiError ? e.data?.error || e.message : 'Something went wrong.')
         setLoading(false)
         return
       }

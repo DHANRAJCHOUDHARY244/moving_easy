@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
+import { apiPost, ApiError } from '@/lib/api/client'
 
 export default function CancelJobButton({ jobId }) {
   const [loading, setLoading] = useState(false)
@@ -11,14 +12,12 @@ export default function CancelJobButton({ jobId }) {
 
   const cancel = async () => {
     setLoading(true)
-    const res = await fetch('/api/jobs/cancel', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ jobId }),
-    })
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}))
-      toast.error(data.error || 'Could not cancel this request')
+    try {
+      await apiPost('/api/jobs/cancel', { jobId })
+    } catch (e) {
+      toast.error(
+        e instanceof ApiError ? e.data?.error || e.message : 'Could not cancel this request',
+      )
       setLoading(false)
       setConfirm(false)
       return

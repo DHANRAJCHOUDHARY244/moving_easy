@@ -1,18 +1,24 @@
-import { createClient } from '@/lib/db'
 import { getAuthUser } from '@/lib/auth'
+import { serverApiJson } from '@/lib/server-api'
 import { redirect } from 'next/navigation'
 import CarrierProfileForm from './CarrierProfileForm'
 
 export default async function CarrierProfilePage() {
   const user = await getAuthUser()
-  const supabase = await createClient()
   if (!user) redirect('/login')
 
-  const { data: carrier } = await supabase
-    .from('carrier_profiles')
-    .select('*')
-    .eq('id', user.id)
-    .single()
+  let carrier = null
+  try {
+    const data = await serverApiJson('/api/pages/carrier-profile')
+    carrier = data.carrier
+  } catch (err) {
+    if (err.status === 404) {
+      return (
+        <p className="py-20 text-center text-gray-400">Carrier profile not found.</p>
+      )
+    }
+    throw err
+  }
 
   return (
     <div className="max-w-2xl">

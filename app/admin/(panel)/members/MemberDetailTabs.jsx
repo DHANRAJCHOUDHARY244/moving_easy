@@ -206,8 +206,8 @@ export default function MemberDetailTabs({
                 onClick={() => setTab(id)}
                 className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold transition-colors sm:text-sm ${
                   active
-                    ? 'bg-zinc-900 text-white'
-                    : 'text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900'
+                    ? 'bg-teal-600 text-white shadow-sm'
+                    : 'text-slate-600 hover:bg-teal-50 hover:text-teal-800'
                 }`}
               >
                 <Icon size={14} />

@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { CheckCircle, Loader2 } from 'lucide-react'
+import { apiPost, ApiError } from '@/lib/api/client'
 
 export default function GrantAccessButton({ carrierId }) {
   const [loading, setLoading] = useState(false)
@@ -12,24 +13,12 @@ export default function GrantAccessButton({ carrierId }) {
   const handleGrant = async () => {
     setLoading(true)
     try {
-      const res = await fetch('/api/admin/carriers/grant-access', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ carrierId }),
-      })
-
-      const data = await res.json()
-
-      if (!res.ok) {
-        toast.error(data.error || 'Failed to grant access')
-        setLoading(false)
-        return
-      }
+      await apiPost('/api/admin/carriers/grant-access', { carrierId })
 
       toast.success('Access granted — email sent to carrier')
       router.refresh()
-    } catch {
-      toast.error('Network error')
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.data?.error || e.message : 'Network error')
       setLoading(false)
     }
   }

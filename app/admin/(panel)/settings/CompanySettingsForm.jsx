@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
+import { apiPatch, ApiError } from '@/lib/api/client'
 
 export default function CompanySettingsForm({ initial }) {
   const router = useRouter()
@@ -34,21 +35,10 @@ export default function CompanySettingsForm({ initial }) {
     }
 
     try {
-      const res = await fetch('/api/admin/company-settings', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({
-          platform_fee_rate: pct / 100,
-          min_wallet_to_quote: min,
-        }),
+      const data = await apiPatch('/api/admin/company-settings', {
+        platform_fee_rate: pct / 100,
+        min_wallet_to_quote: min,
       })
-      const data = await res.json().catch(() => ({}))
-      if (!res.ok) {
-        setError(data.error || 'Could not save settings')
-        setSaving(false)
-        return
-      }
       toast.success('Company settings saved')
       if (data.settings) {
         setFeePercent(
@@ -59,8 +49,8 @@ export default function CompanySettingsForm({ initial }) {
         setMinWallet(String(data.settings.min_wallet_to_quote))
       }
       router.refresh()
-    } catch {
-      setError('Something went wrong')
+    } catch (e) {
+      setError(e instanceof ApiError ? e.data?.error || e.message : 'Something went wrong')
     } finally {
       setSaving(false)
     }

@@ -1,0 +1,141 @@
+@keyframes admin-ops-pulse {
+  0%,
+  100% {
+    opacity: 0.5;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+}
+
+@keyframes admin-ops-shimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes admin-ops-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes admin-ops-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.admin-ops-shell {
+  position: relative;
+  isolation: isolate;
+}
+
+.admin-ops-shell::before {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: -1rem -1.25rem auto;
+  height: 20rem;
+  z-index: -1;
+  background:
+    radial-gradient(ellipse 70% 55% at 8% 0%, rgba(45, 212, 191, 0.22), transparent 58%),
+    radial-gradient(ellipse 55% 45% at 92% 8%, rgba(14, 165, 233, 0.14), transparent 52%),
+    radial-gradient(ellipse 40% 35% at 50% 0%, rgba(255, 255, 255, 0.9), transparent 70%);
+}
+
+.admin-ops-grid {
+  background-image:
+    linear-gradient(rgba(13, 148, 136, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(13, 148, 136, 0.06) 1px, transparent 1px);
+  background-size: 32px 32px;
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.4), transparent 88%);
+}
+
+.admin-ops-live-dot {
+  animation: admin-ops-pulse 1.8s ease-in-out infinite;
+}
+
+.admin-ops-rise {
+  animation: admin-ops-rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.admin-ops-rise-delay-1 {
+  animation-delay: 0.05s;
+}
+.admin-ops-rise-delay-2 {
+  animation-delay: 0.1s;
+}
+.admin-ops-rise-delay-3 {
+  animation-delay: 0.15s;
+}
+.admin-ops-rise-delay-4 {
+  animation-delay: 0.2s;
+}
+
+/* Bright professional hero — teal mist, no black */
+.admin-ops-hero {
+  background:
+    linear-gradient(
+      145deg,
+      #ecfdf9 0%,
+      #f0fdfa 28%,
+      #e0f2fe 72%,
+      #f8fafc 100%
+    );
+  border: 1px solid rgba(45, 212, 191, 0.28);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.85) inset,
+    0 18px 48px -28px rgba(13, 148, 136, 0.35);
+}
+
+.admin-ops-hero-shine {
+  background: linear-gradient(
+    110deg,
+    transparent 18%,
+    rgba(255, 255, 255, 0.65) 46%,
+    transparent 72%
+  );
+  background-size: 220% 100%;
+  animation: admin-ops-shimmer 8s linear infinite;
+}
+
+.admin-ops-orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(28px);
+  opacity: 0.55;
+  animation: admin-ops-float 9s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.admin-ops-orb-a {
+  width: 11rem;
+  height: 11rem;
+  top: -3rem;
+  right: 8%;
+  background: rgba(45, 212, 191, 0.45);
+}
+
+.admin-ops-orb-b {
+  width: 8rem;
+  height: 8rem;
+  bottom: -2rem;
+  left: 12%;
+  background: rgba(56, 189, 248, 0.35);
+  animation-delay: -3s;
+}

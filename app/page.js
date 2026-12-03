@@ -1,6 +1,6 @@
 import { Suspense } from 'react'
-import { createClient } from '@/lib/db'
 import { getAuthUser } from '@/lib/auth'
+import { serverApiJson } from '@/lib/server-api'
 import MovingHero from '@/components/main/MovingHero'
 import PopularServices from '@/components/main/PopularServices'
 import RecentReviews from '@/components/main/RecentReviews'
@@ -21,16 +21,12 @@ async function HeroWithRating({ isCarrier }) {
   let reviewCount = 0
 
   try {
-    const supabase = await createClient()
-    const { count, data } = await supabase
-      .from('reviews')
-      .select('rating', { count: 'exact', head: false })
-      .limit(1000)
-
-    reviewCount = count || 0
-    if (data && data.length > 0) {
-      const sum = data.reduce((s, r) => s + (Number(r.rating) || 0), 0)
-      const avg = sum / data.length
+    const data = await serverApiJson('/api/pages/home')
+    const ratings = Array.isArray(data?.ratings) ? data.ratings : []
+    reviewCount = Number(data?.reviewCount) || ratings.length || 0
+    if (ratings.length > 0) {
+      const sum = ratings.reduce((s, r) => s + (Number(r) || 0), 0)
+      const avg = sum / ratings.length
       avgRating = Number.isFinite(avg) ? avg : null
     }
   } catch (err) {
@@ -51,13 +47,8 @@ export default async function Home() {
   try {
     const user = await getAuthUser()
     if (user) {
-      const supabase = await createClient()
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('role')
-        .eq('id', user.id)
-        .maybeSingle()
-      isCarrier = profile?.role === 'carrier'
+      const data = await serverApiJson('/api/pages/home')
+      isCarrier = data?.profileRole === 'carrier'
     }
   } catch (err) {
     console.error('[Home auth]', err?.message || err)

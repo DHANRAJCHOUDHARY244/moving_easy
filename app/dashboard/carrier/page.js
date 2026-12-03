@@ -1,45 +1,29 @@
-import { createClient } from '@/lib/db'
 import { getAuthUser } from '@/lib/auth'
+import { serverApiJson } from '@/lib/server-api'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import QuickActions from './QuickActions'
 import ProfileChecklist from '@/components/ProfileChecklist'
-import { loadChecklist } from '@/lib/carrier-profile'
-import { getCarrierReviewMeta } from '@/lib/account-flags'
 import ResubmitButton from './ResubmitButton'
 import CarrierAvatarUpload from './CarrierAvatarUpload'
 import CarrierDashboardCharts from './CarrierDashboardCharts'
-import { loadCarrierAnalytics } from '@/lib/carrier-analytics'
+import LiveAdminsStrip from '@/components/support/LiveAdminsStrip'
 
 export default async function CarrierDashboardPage() {
   const user = await getAuthUser()
   if (!user) redirect('/login')
-  const supabase = await createClient()
-  const [{ data: profile }, { data: carrier }] = await Promise.all([
-    supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', user.id)
-      .single(),
-    supabase.from('carrier_profiles').select('*').eq('id', user.id).maybeSingle(),
-  ])
+
+  const data = await serverApiJson('/api/pages/carrier-dashboard')
+  const profile = data.profile
+  const carrier = data.carrier
 
   if (profile?.role === 'customer' && !carrier) redirect('/dashboard')
 
-  if (carrier && profile?.role !== 'carrier') {
-    const { createServiceClient } = await import('@/lib/db')
-    await createServiceClient()
-      .from('profiles')
-      .update({ role: 'carrier' })
-      .eq('id', user.id)
-  }
-
-  const checklist = carrier ? await loadChecklist(user.id) : null
+  const checklist = data.checklist
   const profileComplete = checklist?.complete
-  const reviewMeta =
-    carrier?.application_status === 'rejected'
-      ? await getCarrierReviewMeta(user.id)
-      : null
+  const reviewMeta = data.reviewMeta
+  const analytics = data.analytics
+  const userId = data.userId ?? user.id
 
   const status = carrier?.application_status
   const displayName =
@@ -49,13 +33,19 @@ export default async function CarrierDashboardPage() {
   const avatarSrc = profile?.avatar_url || carrier?.photos?.[0] || null
   const percent = checklist?.percent ?? 0
 
-  const analytics =
-    status === 'active'
-      ? await loadCarrierAnalytics(user.id)
-      : null
-
   return (
     <div className="pb-4">
+      <div className="mb-4">
+        <LiveAdminsStrip title="Support team online" />
+      </div>
+      <div className="mb-5">
+        <Link
+          href="/dashboard/carrier/support"
+          className="inline-flex rounded-full bg-teal-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-teal-500"
+        >
+          Chat with support
+        </Link>
+      </div>
       <div className="mb-5 sm:mb-8 rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5">
         <div className="flex items-start gap-4">
           <CarrierAvatarUpload
@@ -103,7 +93,7 @@ export default async function CarrierDashboardPage() {
                 </span>
               )}
               <Link
-                href={`/carrier/${user.id}`}
+                href={`/carrier/${userId}`}
                 className="text-xs sm:text-sm text-blue-600 hover:underline"
               >
                 Public profile →

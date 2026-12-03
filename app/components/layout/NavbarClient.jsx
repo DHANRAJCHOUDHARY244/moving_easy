@@ -21,6 +21,7 @@ import {
 import { cn } from '@/lib/utils'
 import MobileBottomBar from '@/components/layout/MobileBottomBar'
 import { useNotifications } from '@/components/notifications/NotificationProvider'
+import { apiPost } from '@/lib/api/client'
 
 const MOBILE_VARIANTS = {
   closed: {
@@ -73,13 +74,17 @@ function getNavLinks(role, isAdmin) {
       { label: 'Quotes', href: '/dashboard/carrier/quotes' },
       { label: 'Bookings', href: '/dashboard/carrier/bookings' },
       { label: 'Wallet', href: '/dashboard/carrier/wallet' },
+      { label: 'Support', href: '/dashboard/carrier/support' },
       { label: 'Settings', href: '/dashboard/carrier/settings' },
     ]
   }
   return [
     { label: 'Get Prices', href: '/get-prices' },
     ...(role
-      ? [{ label: 'My Deliveries', href: '/dashboard/jobs' }]
+      ? [
+          { label: 'My Deliveries', href: '/dashboard/jobs' },
+          { label: 'Support', href: '/dashboard/support' },
+        ]
       : []),
     { label: 'Reviews', href: '/reviews' },
   ]
@@ -199,7 +204,7 @@ export default function NavbarClient({
 
   async function handleLogout() {
     try {
-      await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' })
+      await apiPost('/api/auth/logout', {})
     } catch {
       /* still leave the session UI */
     }

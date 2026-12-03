@@ -25,6 +25,7 @@ import RouteSummary from './RouteSummary'
 import MapBoundsUpdater from './MapBoundsUpdater'
 import { useRoute } from '@/hooks/useRoute'
 import { OSM_TILE_URL, OSM_ATTRIBUTION } from '@/lib/maps/leaflet'
+import type { RouteData } from '@/types/routing'
 
 // ---------------------------------------------------------------------------
 // Leaflet CSS — must be imported in the browser
@@ -48,6 +49,7 @@ interface LeafletMapInnerProps {
   showZoomControl: boolean
   scrollWheelZoom: boolean
   interactive: boolean
+  initialRoute?: RouteData | null
 }
 
 // ---------------------------------------------------------------------------
@@ -79,24 +81,27 @@ function MapWithRoute({
   delivery,
   showDistance,
   showDuration,
+  initialRoute,
   children,
 }: {
   pickup: Location | null
   delivery: Location | null
   showDistance: boolean
   showDuration: boolean
+  initialRoute?: RouteData | null
   children: React.ReactNode
 }) {
-  const { route } = useRoute(pickup, delivery)
+  const { route, loading, error } = useRoute(pickup, delivery, {
+    initialRoute: initialRoute || null,
+  })
 
   return (
     <>
       {children}
 
-      {/* Route polyline */}
+      {/* Actual road-following path only — never a straight line */}
       {route ? <RoutePolyline route={route} /> : null}
 
-      {/* Distance / Duration overlay */}
       {route ? (
         <div className="absolute bottom-3 left-3 z-[1000]">
           <RouteSummary
@@ -104,6 +109,18 @@ function MapWithRoute({
             showDistance={showDistance}
             showDuration={showDuration}
           />
+        </div>
+      ) : null}
+
+      {loading && !route ? (
+        <div className="absolute bottom-3 left-3 z-[1000] rounded-lg bg-white/90 px-2.5 py-1.5 text-[11px] font-medium text-slate-600 shadow-sm ring-1 ring-slate-200">
+          Loading road route…
+        </div>
+      ) : null}
+
+      {!loading && error && !route ? (
+        <div className="absolute bottom-3 left-3 z-[1000] max-w-[80%] rounded-lg bg-rose-50 px-2.5 py-1.5 text-[11px] font-medium text-rose-700 shadow-sm ring-1 ring-rose-100">
+          Couldn’t load road path
         </div>
       ) : null}
     </>
@@ -126,6 +143,7 @@ const LeafletMapInner = memo(function LeafletMapInner({
   showZoomControl,
   scrollWheelZoom,
   interactive,
+  initialRoute = null,
 }: LeafletMapInnerProps) {
   const mapChildren = (
     <>
@@ -172,6 +190,7 @@ const LeafletMapInner = memo(function LeafletMapInner({
           delivery={delivery}
           showDistance={showDistance}
           showDuration={showDuration}
+          initialRoute={initialRoute}
         >
           {mapChildren}
         </MapWithRoute>

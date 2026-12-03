@@ -1,4 +1,10 @@
 /** @type {import('next').NextConfig} */
+const backendUrl = (
+  process.env.BACKEND_URL ||
+  process.env.API_PROXY_TARGET ||
+  'http://127.0.0.1:4000'
+).replace(/\/$/, '')
+
 const nextConfig = {
   // Airo / GoDaddy preview hosts hit /_next/* cross-origin in "dev" mode
   allowedDevOrigins: [
@@ -8,9 +14,18 @@ const nextConfig = {
     '*.airoapp.ai',
     '*.godaddy.com',
   ],
-  // Canonical host is apex (matches NEXT_PUBLIC_APP_URL). www currently
-  // serves a broken home RSC (Mongo-backed Suspense digests); send everyone
-  // to the working apex deployment.
+  // Proxy REST to Express via Next rewrites so multi Set-Cookie (me_access +
+  // me_refresh + me_remember) is preserved. Custom server only proxies Socket.IO.
+  async rewrites() {
+    return {
+      beforeFiles: [
+        {
+          source: '/api/:path*',
+          destination: `${backendUrl}/api/:path*`,
+        },
+      ],
+    }
+  },
   async redirects() {
     return [
       {

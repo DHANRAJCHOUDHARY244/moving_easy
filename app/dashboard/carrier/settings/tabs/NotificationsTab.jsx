@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { toast } from 'sonner'
 import dynamic from 'next/dynamic'
 import { JOB_CATEGORY_GROUPS } from '../schemas'
+import { apiPatch, ApiError } from '@/lib/api/client'
 
 // Dynamic import for the map — leaflet-draw needs window
 const ServiceAreaMap = dynamic(() => import('./ServiceAreaMap'), {
@@ -38,20 +39,16 @@ export default function NotificationsTab({ carrierId, notifications }) {
 
   async function handleSave() {
     setSaving(true)
-    const res = await fetch('/api/carriers/settings/notifications', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+    try {
+      await apiPatch('/api/carriers/settings/notifications', {
         job_categories: jobCategories,
         email_frequency: emailFrequency,
         updates_opt_in: updatesOptIn,
         operational_area: operationalArea,
-      }),
-    })
-    if (res.ok) toast.success('Notifications updated')
-    else {
-      const err = await res.json()
-      toast.error(err.error ?? 'Failed to update')
+      })
+      toast.success('Notifications updated')
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.data?.error ?? e.message : 'Failed to update')
     }
     setSaving(false)
   }

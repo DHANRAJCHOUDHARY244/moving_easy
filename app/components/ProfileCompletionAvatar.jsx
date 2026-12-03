@@ -4,6 +4,7 @@ import { useRef, useState } from 'react'
 import { Camera, User } from 'lucide-react'
 import { toast } from 'sonner'
 import { ACCEPT, checkFileClient } from '@/lib/upload-rules'
+import { apiUpload, ApiError } from '@/lib/api/client'
 
 /**
  * Circular progress ring around any user's avatar.
@@ -46,17 +47,7 @@ export default function ProfileCompletionAvatar({
     try {
       const formData = new FormData()
       formData.append('file', file)
-      const res = await fetch('/api/profile/avatar', {
-        method: 'POST',
-        body: formData,
-      })
-      const json = await res.json().catch(() => ({}))
-      if (!res.ok) {
-        toast.error(json.error || 'Upload failed')
-        setPreview(null)
-        setUploading(false)
-        return
-      }
+      const json = await apiUpload('/api/profile/avatar', formData)
 
       const url = json.url || json.profile?.avatar_url
       if (url) {
@@ -64,8 +55,8 @@ export default function ProfileCompletionAvatar({
         onUploaded?.(url, json.profile)
         toast.success('Profile photo updated')
       }
-    } catch {
-      toast.error('Upload failed')
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.data?.error || e.message : 'Upload failed')
       setPreview(null)
     }
     setUploading(false)

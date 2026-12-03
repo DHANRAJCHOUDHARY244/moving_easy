@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, useEffect, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { Eye, EyeOff } from 'lucide-react'
@@ -8,6 +8,9 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { loginSchema, otpSchema } from '../../lib/validations/auth'
 import { refreshSession } from '@/lib/auth-client'
+import { apiPost, ApiError } from '@/lib/api/client'
+
+const REFRESH_ONCE_KEY = 'me_refresh_attempted'
 
 export default function LoginPage() {
   return (
@@ -48,19 +51,71 @@ function LoginForm() {
     defaultValues: { otp: '' },
   })
 
+  const refreshAttempted = useRef(false)
+
+  // Clear one-shot guard when showing a normal login form
+  useEffect(() => {
+    if (searchParams.get('refresh') === '1') return
+    try {
+      sessionStorage.removeItem(REFRESH_ONCE_KEY)
+    } catch {
+      /* ignore */
+    }
+  }, [searchParams])
+
   useEffect(() => {
     if (searchParams.get('refresh') !== '1') return
+    if (refreshAttempted.current) return
+    refreshAttempted.current = true
+
+    const redirect = safeRedirect(
+      searchParams.get('redirect'),
+      '/dashboard',
+    )
+
+    // Strip refresh=1 immediately so a bounce cannot re-enter this effect forever
+    const params = new URLSearchParams(searchParams.toString())
+    params.delete('refresh')
+    const cleanLogin = params.toString() ? `/login?${params}` : '/login'
+    router.replace(cleanLogin)
+
+    // One-shot across full reloads: if we already refreshed and middleware
+    // bounced us back, stop (do not leave the key until a clean login view).
+    try {
+      if (sessionStorage.getItem(REFRESH_ONCE_KEY) === '1') {
+        setError('root', {
+          message: 'Session expired. Please sign in again.',
+        })
+        return
+      }
+      sessionStorage.setItem(REFRESH_ONCE_KEY, '1')
+    } catch {
+      /* private mode */
+    }
+
+    let cancelled = false
     refreshSession()
       .then(() => {
-        const redirect = searchParams.get('redirect') || '/dashboard'
-        router.replace(redirect)
-        router.refresh()
+        if (cancelled) return
+        // Keep REFRESH_ONCE_KEY until we land on a non-refresh login —
+        // breaks middleware → login?refresh=1 → refresh → bounce loops.
+        window.location.assign(redirect)
       })
       .catch(() => {
+        if (cancelled) return
+        try {
+          sessionStorage.removeItem(REFRESH_ONCE_KEY)
+        } catch {
+          /* ignore */
+        }
         setError('root', {
           message: 'Session expired. Please sign in again.',
         })
       })
+
+    return () => {
+      cancelled = true
+    }
   }, [searchParams, router, setError])
 
   useEffect(() => {
@@ -92,25 +147,22 @@ function LoginForm() {
       /* private mode */
     }
 
-    const res = await fetch('/api/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({
+    let json
+    try {
+      json = await apiPost('/api/auth/login', {
         email: data.email,
         password: data.password,
         rememberMe,
-      }),
-    })
-    const json = await res.json().catch(() => ({}))
-
-    if (!res.ok) {
-      if (json.code === 'EMAIL_NOT_VERIFIED' && json.redirect) {
-        router.replace(json.redirect)
+      })
+    } catch (e) {
+      const err = e instanceof ApiError ? e.data : {}
+      if (err.code === 'EMAIL_NOT_VERIFIED' && err.redirect) {
+        router.replace(err.redirect)
         return
       }
-      setError('email', { message: json.error || 'Invalid email or password' })
-      setError('password', { message: json.error || 'Invalid email or password' })
+      const msg = err.error || e.message || 'Invalid email or password'
+      setError('email', { message: msg })
+      setError('password', { message: msg })
       setFocus('email')
       return
     }
@@ -135,27 +187,32 @@ function LoginForm() {
       }
     }
 
-    router.replace(dest)
-    router.refresh()
+    try {
+      sessionStorage.removeItem(REFRESH_ONCE_KEY)
+    } catch {
+      /* ignore */
+    }
+
+    // Hard navigation so auth cookies from the login response are on the next document request.
+    // Soft router.replace() was bouncing back to /login when middleware didn't see me_access yet.
+    window.location.assign(dest)
   }
 
   async function onVerifyOtp(data) {
     setVerifyError('')
     setVerifying(true)
     try {
-    const res = await fetch('/api/auth/verify-otp', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({
+    let json
+    try {
+      json = await apiPost('/api/auth/verify-otp', {
         email: verifyEmail,
         otp: data.otp.trim(),
         purpose: 'VERIFY_OTP',
-      }),
-    })
-    const json = await res.json().catch(() => ({}))
-    if (!res.ok) {
-      setVerifyError(json.error || 'Invalid or expired code.')
+      })
+    } catch (e) {
+      setVerifyError(
+        e instanceof ApiError ? e.data?.error || e.message : 'Invalid or expired code.',
+      )
       setVerifying(false)
       return
     }
@@ -163,28 +220,29 @@ function LoginForm() {
     if (carrierPending) {
       const raw = sessionStorage.getItem('pendingCarrierApp')
       if (raw) {
-        const appRes = await fetch('/api/carriers/register', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
-          body: raw,
-        })
-        sessionStorage.removeItem('pendingCarrierApp')
-        if (!appRes.ok) {
-          const appJson = await appRes.json().catch(() => ({}))
-          setVerifyError(appJson.error || 'Could not submit carrier application.')
+        try {
+          await apiPost('/api/carriers/register', JSON.parse(raw))
+        } catch (e) {
+          sessionStorage.removeItem('pendingCarrierApp')
+          setVerifyError(
+            e instanceof ApiError
+              ? e.data?.error || e.message
+              : 'Could not submit carrier application.',
+          )
           setVerifying(false)
           return
         }
-        await fetch('/api/carriers/registered', {
-          method: 'POST',
-          credentials: 'include',
-        }).catch(() => {})
+        sessionStorage.removeItem('pendingCarrierApp')
+        await apiPost('/api/carriers/registered', {}).catch(() => {})
       }
     }
 
-    router.replace(json.home || '/dashboard')
-    router.refresh()
+    try {
+      sessionStorage.removeItem(REFRESH_ONCE_KEY)
+    } catch {
+      /* ignore */
+    }
+    window.location.assign(json.home || '/dashboard')
     } catch {
       setVerifyError('Something went wrong. Try again.')
       setVerifying(false)

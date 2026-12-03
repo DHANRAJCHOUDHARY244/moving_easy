@@ -1,18 +1,6 @@
 /**
- * `useRoute` — React hook for fetching a driving route between pickup
- * and delivery locations via OpenRouteService.
- *
- * ## Features
- * - Only fetches when both pickup AND delivery are present
- * - Aborts stale requests when locations change (prevents race conditions)
- * - In-memory caching (handled by `lib/routing/openRouteService.ts`)
- * - Loading / error / data state management
- * - Validates coordinates before making the API call
- *
- * ## Usage
- * ```tsx
- * const { route, loading, error } = useRoute(pickup, delivery)
- * ```
+ * `useRoute` — fetches a driving route via the Moving Easy routing proxy.
+ * Accepts an optional `initialRoute` (persisted on the job) to skip the network.
  *
  * @module hooks/useRoute
  */
@@ -25,38 +13,22 @@ import { isValidLatLng } from '@/types/maps'
 import type { Location } from '@/types/maps'
 import type { RouteData, UseRouteOptions } from '@/types/routing'
 
-// ---------------------------------------------------------------------------
-// Hook
-// ---------------------------------------------------------------------------
+export type UseRouteExtraOptions = UseRouteOptions & {
+  /** Already-persisted route from the job — used immediately, no fetch. */
+  initialRoute?: RouteData | null
+}
 
-/**
- * React hook that fetches a driving route between two locations.
- *
- * Returns `null` for `route` until both locations are provided and the
- * API call succeeds. Handles cleanup (abort) on unmount and when
- * locations change.
- */
 export function useRoute(
   pickup: Location | null | undefined,
   delivery: Location | null | undefined,
-  options: UseRouteOptions = {},
+  options: UseRouteExtraOptions = {},
 ) {
-  const { apiKey, apiUrl } = options
+  const { apiKey, apiUrl, initialRoute = null } = options
 
-  // -----------------------------------------------------------------------
-  // State
-  // -----------------------------------------------------------------------
-
-  const [route, setRoute] = useState<RouteData | null>(null)
+  const [route, setRoute] = useState<RouteData | null>(initialRoute)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-
-  // Refs for cancellation
   const abortRef = useRef<AbortController | null>(null)
-
-  // -----------------------------------------------------------------------
-  // Effect — fetch when locations change
-  // -----------------------------------------------------------------------
 
   const hasValidLocations = Boolean(
     pickup &&
@@ -66,21 +38,25 @@ export function useRoute(
   )
 
   useEffect(() => {
-    // Nothing to fetch; the hook returns an empty result below instead of
-    // resetting state here (avoids a cascading re-render).
+    if (initialRoute?.coordinates?.length) {
+      setRoute(initialRoute)
+      setLoading(false)
+      setError(null)
+      return
+    }
+
     if (!hasValidLocations) return
 
-    // Abort any in-flight request
     abortRef.current?.abort()
     const controller = new AbortController()
     abortRef.current = controller
 
     let cancelled = false
+    setLoading(true)
+    setError(null)
 
-    async function load() {
-      setLoading(true)
-      setError(null)
-
+    // Debounce pin/address moves so we don't spam routing APIs
+    const timer = window.setTimeout(async () => {
       try {
         const result = await fetchRoute(
           pickup!.latitude,
@@ -97,7 +73,6 @@ export function useRoute(
           setLoading(false)
         }
       } catch (err) {
-        // Ignore aborts — they're intentional
         if (err instanceof DOMException && err.name === 'AbortError') return
 
         if (!cancelled) {
@@ -108,12 +83,11 @@ export function useRoute(
           setLoading(false)
         }
       }
-    }
-
-    load()
+    }, 400)
 
     return () => {
       cancelled = true
+      window.clearTimeout(timer)
       controller.abort()
     }
   }, [
@@ -124,8 +98,11 @@ export function useRoute(
     delivery?.longitude,
     apiKey,
     apiUrl,
+    initialRoute,
   ])
 
-  if (!hasValidLocations) return { route: null, loading: false, error: null }
+  if (!hasValidLocations && !initialRoute) {
+    return { route: null, loading: false, error: null }
+  }
   return { route, loading, error }
 }

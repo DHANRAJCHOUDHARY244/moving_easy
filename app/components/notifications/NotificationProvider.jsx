@@ -17,6 +17,7 @@ import {
 } from '@/components/realtime/RealtimeProvider'
 import { getSocket } from '@/lib/socket-client'
 import NotificationDrawer from './NotificationDrawer'
+import { apiGet, apiPost } from '@/lib/api/client'
 
 const NotificationContext = createContext(null)
 const EMPTY_ITEMS = Object.freeze([])
@@ -118,11 +119,9 @@ export default function NotificationProvider({
       setLoading(true)
       try {
         const unreadOnly = nextFilter === 'unread' ? '&unreadOnly=1' : ''
-        const res = await fetch(
+        const data = await apiGet(
           `/api/notifications?limit=${NOTIF_PAGE_SIZE}&offset=${nextOffset}${unreadOnly}`,
         )
-        if (!res.ok) throw new Error('Failed to load')
-        const data = await res.json()
         const next = data.items || []
 
         startTransition(() => {
@@ -197,11 +196,7 @@ export default function NotificationProvider({
     if (marked) setUnreadCount((c) => Math.max(0, c - marked))
 
     try {
-      await fetch('/api/notifications/mark-read', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ notificationIds: ids }),
-      })
+      await apiPost('/api/notifications/mark-read', { notificationIds: ids })
     } catch {
       // optimistic
     }
@@ -211,11 +206,7 @@ export default function NotificationProvider({
     setItems((prev) => prev.map((n) => ({ ...n, isRead: true })))
     setUnreadCount(0)
     try {
-      await fetch('/api/notifications/mark-read', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ all: true }),
-      })
+      await apiPost('/api/notifications/mark-read', { all: true })
     } catch {
       // ignore
     }
@@ -246,11 +237,7 @@ export default function NotificationProvider({
       if (!id) return
       removeLocal((n) => n.id === id)
       try {
-        await fetch('/api/notifications/clear', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ notificationIds: [id] }),
-        })
+        await apiPost('/api/notifications/clear', { notificationIds: [id] })
       } catch {
         // optimistic — refresh on next open
       }
@@ -262,11 +249,7 @@ export default function NotificationProvider({
     setClearing(true)
     removeLocal((n) => n.isRead)
     try {
-      await fetch('/api/notifications/clear', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ readOnly: true }),
-      })
+      await apiPost('/api/notifications/clear', { readOnly: true })
       if (filter === 'all') await refreshList()
     } catch {
       // ignore
@@ -286,12 +269,7 @@ export default function NotificationProvider({
     setOffset(0)
     seenIdsRef.current = new Set()
     try {
-      const res = await fetch('/api/notifications/clear', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ all: true }),
-      })
-      if (!res.ok) throw new Error('clear failed')
+      await apiPost('/api/notifications/clear', { all: true })
     } catch {
       setItems(prevItems)
       setUnreadCount(prevUnread)

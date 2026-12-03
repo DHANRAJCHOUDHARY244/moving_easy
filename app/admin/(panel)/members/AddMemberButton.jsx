@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
+import { apiPost, ApiError } from '@/lib/api/client'
 
 export default function AddMemberButton() {
   const router = useRouter()
@@ -22,23 +23,13 @@ export default function AddMemberButton() {
     setLoading(true)
     setCreatedTemp(null)
     try {
-      const res = await fetch('/api/admin/members/create', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
-      })
-      const data = await res.json()
-      if (!res.ok) {
-        toast.error(data.error || 'Failed to create user')
-        setLoading(false)
-        return
-      }
+      const data = await apiPost('/api/admin/members/create', form)
       toast.success('User created — invite email sent')
       setCreatedTemp(data.tempPassword)
       setLoading(false)
       router.refresh()
-    } catch {
-      toast.error('Network error')
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.data?.error || e.message : 'Network error')
       setLoading(false)
     }
   }
@@ -47,7 +38,7 @@ export default function AddMemberButton() {
     return (
       <button
         onClick={() => setOpen(true)}
-        className="text-sm font-semibold bg-zinc-900 text-white px-3 py-2 rounded-lg hover:bg-black"
+        className="rounded-full border border-teal-200 bg-white px-4 py-2 text-sm font-semibold text-teal-800 shadow-sm transition hover:border-teal-300 hover:bg-teal-50"
       >
         Add user
       </button>

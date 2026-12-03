@@ -18,16 +18,15 @@ import {
   Clock,
   Building2,
 } from 'lucide-react'
-import { createServiceClient } from '@/lib/db'
+import { serverApiJson } from '@/lib/server-api'
 import BookingActions from '@/components/BookingActions'
-import ShipmentMap from '@/components/shipment/ShipmentMap'
+import JobRouteWithNav from '@/components/jobs/JobRouteWithNav'
 import {
   formatMoney,
   formatCollectionWindow,
   formatJobMoveWindow,
   platformFee,
 } from '@/lib/quotes'
-import { getCompanySettings } from '@/lib/company-settings'
 import PaginatedItems from '@/components/PaginatedItems'
 
 export const dynamic = 'force-dynamic'
@@ -137,90 +136,27 @@ function MetaTile({ icon: Icon, label, value }) {
 
 export default async function AdminJobDetailPage({ params }) {
   const { id } = await params
-  const db = createServiceClient()
 
-  const { data: job } = await db
-    .from('jobs')
-    .select('*, job_items(*), job_photos(*)')
-    .eq('id', id)
-    .maybeSingle()
+  let pageData
+  try {
+    pageData = await serverApiJson(`/api/pages/admin-job/${id}`)
+  } catch (err) {
+    if (err.status === 404) notFound()
+    throw err
+  }
 
-  if (!job) notFound()
+  const job = pageData.job
+  const customer = pageData.customer
+  const quotes = pageData.quotes ?? []
+  const bookings = pageData.bookings ?? []
+  const walletTx = pageData.walletTx ?? []
+  const conversations = pageData.conversations ?? []
+  const reviews = pageData.reviews ?? []
+  const carrierById = pageData.carrierById ?? {}
+  const carrierUserById = pageData.carrierUserById ?? {}
 
-  const company = await getCompanySettings()
-  const feeRate = company.platform_fee_rate
+  const feeRate = pageData.platformFeeRate ?? 0
   const feePct = Math.round(feeRate * 10000) / 100
-
-  const [
-    { data: customer },
-    { data: quotes },
-    { data: bookings },
-    { data: walletTx },
-    { data: conversations },
-    { data: reviews },
-  ] = await Promise.all([
-    db
-      .from('profiles')
-      .select(
-        'id, numericId, email, first_name, last_name, phone, role, created_at, avatar_url, is_admin',
-      )
-      .eq('id', job.customer_id)
-      .maybeSingle(),
-    db
-      .from('quotes')
-      .select('*')
-      .eq('job_id', job.id)
-      .order('created_at', { ascending: true }),
-    db
-      .from('bookings')
-      .select('*')
-      .eq('job_id', job.id)
-      .order('created_at', { ascending: false }),
-    db
-      .from('wallet_transactions')
-      .select('*')
-      .eq('job_id', job.id)
-      .order('created_at', { ascending: false }),
-    db
-      .from('conversations')
-      .select('id, carrier_id, booking_id, created_at')
-      .eq('job_id', job.id),
-    db
-      .from('reviews')
-      .select('*')
-      .eq('job_id', job.id)
-      .order('created_at', { ascending: false }),
-  ])
-
-  const carrierIds = [
-    ...new Set([
-      ...(quotes ?? []).map((q) => q.carrier_id).filter(Boolean),
-      ...(bookings ?? []).map((b) => b.carrier_id).filter(Boolean),
-    ]),
-  ]
-
-  const { data: carrierProfiles } = carrierIds.length
-    ? await db
-        .from('carrier_profiles')
-        .select(
-          'id, public_name, phone, city, application_status, wallet_balance, average_rating, total_reviews, legal_company_name',
-        )
-        .in('id', carrierIds)
-    : { data: [] }
-
-  const { data: carrierUsers } = carrierIds.length
-    ? await db
-        .from('profiles')
-        .select('id, email, first_name, last_name, phone, numericId')
-        .in('id', carrierIds)
-    : { data: [] }
-
-  const carrierById = Object.fromEntries(
-    (carrierProfiles ?? []).map((c) => [c.id, c]),
-  )
-  const carrierUserById = Object.fromEntries(
-    (carrierUsers ?? []).map((u) => [u.id, u]),
-  )
 
   const items = job.job_items ?? []
   const photos = job.job_photos ?? []
@@ -343,18 +279,11 @@ export default async function AdminJobDetailPage({ params }) {
         </div>
 
         {hasCoords ? (
-          <div className="relative border-t border-white/10">
-            <ShipmentMap
-              pickupAddress={job.pickup_address}
-              pickupLat={Number(job.pickup_lat)}
-              pickupLng={Number(job.pickup_lng)}
-              deliveryAddress={job.delivery_address}
-              deliveryLat={Number(job.delivery_lat)}
-              deliveryLng={Number(job.delivery_lng)}
-              showRoute
-              interactive
+          <div className="relative border-t border-white/10 bg-white/5 p-2">
+            <JobRouteWithNav
+              job={job}
               height="320px"
-              className="rounded-none"
+              mapClassName="rounded-xl"
             />
           </div>
         ) : null}

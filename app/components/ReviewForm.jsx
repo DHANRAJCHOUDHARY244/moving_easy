@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
+import { apiPost, ApiError } from '@/lib/api/client'
 
 export default function ReviewForm({ bookingId, carrierName }) {
   const [rating, setRating] = useState(8)
@@ -12,14 +13,12 @@ export default function ReviewForm({ bookingId, carrierName }) {
 
   const submit = async () => {
     setLoading(true)
-    const res = await fetch('/api/reviews/create', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ bookingId, rating, comment }),
-    })
-    const data = await res.json().catch(() => ({}))
-    if (!res.ok) {
-      toast.error(data.error || 'Could not save your review')
+    try {
+      await apiPost('/api/reviews/create', { bookingId, rating, comment })
+    } catch (e) {
+      toast.error(
+        e instanceof ApiError ? e.data?.error || e.message : 'Could not save your review',
+      )
       setLoading(false)
       return
     }

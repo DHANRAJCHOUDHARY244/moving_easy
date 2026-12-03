@@ -6,6 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { toast } from 'sonner'
 import { Plus, Trash2 } from 'lucide-react'
 import { telephoneSchema, COUNTRY_CODES } from '../schemas'
+import { apiDelete, apiPost, ApiError } from '@/lib/api/client'
 
 export default function TelephoneTab({ carrierId, telephones: initial }) {
   const [telephones, setTelephones] = useState(initial ?? [])
@@ -22,33 +23,24 @@ export default function TelephoneTab({ carrierId, telephones: initial }) {
   })
 
   async function onAdd(data) {
-    const res = await fetch('/api/carriers/settings/telephone', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    })
-    if (res.ok) {
-      const json = await res.json()
+    try {
+      const json = await apiPost('/api/carriers/settings/telephone', data)
       setTelephones((prev) => [...prev, json.data])
       reset({ country_code: '+64', number: '', type: 'mobile' })
       setShowAdd(false)
       toast.success('Number added')
-    } else {
-      const err = await res.json()
-      toast.error(err.error ?? 'Failed to add')
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.data?.error ?? e.message : 'Failed to add')
     }
   }
 
   async function handleRemove(id) {
-    const res = await fetch(`/api/carriers/settings/telephone/${id}`, {
-      method: 'DELETE',
-    })
-    if (res.ok) {
+    try {
+      await apiDelete(`/api/carriers/settings/telephone/${id}`)
       setTelephones((prev) => prev.filter((t) => t.id !== id))
       toast.success('Number removed')
-    } else {
-      const err = await res.json()
-      toast.error(err.error ?? 'Failed to remove')
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.data?.error ?? e.message : 'Failed to remove')
     }
   }
 

@@ -18,8 +18,9 @@ export default function CarriersPagination({ page, pageSize, total, status, q })
 
   const btn =
     'inline-flex items-center justify-center min-w-[2.25rem] h-9 px-3 rounded-lg border text-sm font-medium transition-colors'
-  const idle = 'border-gray-200 bg-white text-gray-700 hover:border-blue-400'
-  const active = 'border-gray-900 bg-gray-900 text-white'
+  const idle =
+    'border-teal-100 bg-white text-slate-600 hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800'
+  const active = 'border-teal-600 bg-teal-600 text-white shadow-sm'
 
   const windowSize = 5
   let start = Math.max(1, safePage - Math.floor(windowSize / 2))

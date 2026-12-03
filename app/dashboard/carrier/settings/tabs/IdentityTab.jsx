@@ -5,6 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { toast } from 'sonner'
 import { useRouter } from 'next/navigation'
 import { identitySchema, TIMEZONE_OPTIONS } from '../schemas'
+import { apiPatch, ApiError } from '@/lib/api/client'
 
 export default function IdentityTab({ profile, carrier, userEmail }) {
   const router = useRouter()
@@ -25,17 +26,12 @@ export default function IdentityTab({ profile, carrier, userEmail }) {
   })
 
   async function onSubmit(data) {
-    const res = await fetch('/api/carriers/settings/identity', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    })
-    if (res.ok) {
+    try {
+      await apiPatch('/api/carriers/settings/identity', data)
       toast.success('Identity updated')
       router.refresh()
-    } else {
-      const err = await res.json()
-      toast.error(err.error ?? 'Failed to update')
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.data?.error ?? e.message : 'Failed to update')
     }
   }
 

@@ -1,5 +1,5 @@
-import { createClient } from '@/lib/db'
 import { getAuthUser } from '@/lib/auth'
+import { serverApiJson } from '@/lib/server-api'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
@@ -15,71 +15,38 @@ import {
 export default async function QuoteDetailPage({ params }) {
   const user = await getAuthUser()
   if (!user) redirect('/login')
-  const supabase = await createClient()
   const { id: jobId, quoteId } = await params
 
-  const [{ data: quote }, { data: job }] = await Promise.all([
-    supabase
-      .from('quotes')
-      .select('*')
-      .eq('id', quoteId)
-      .eq('job_id', jobId)
-      .single(),
-    supabase
-      .from('jobs')
-      .select('*')
-      .eq('id', jobId)
-      .eq('customer_id', user.id)
-      .single(),
-  ])
+  let data
+  try {
+    data = await serverApiJson(
+      `/api/pages/customer-quote/${jobId}/${quoteId}`,
+    )
+  } catch (err) {
+    if (err.status === 404) {
+      return (
+        <p className="text-center py-20 text-gray-400">Quote not found.</p>
+      )
+    }
+    if (err.status === 401) redirect('/login')
+    throw err
+  }
+
+  const quote = data.quote
+  const job = data.job
+  const carrier = data.carrier
 
   if (!quote || !job || quote.status === 'withdrawn') {
     return <p className="text-center py-20 text-gray-400">Quote not found.</p>
   }
 
-  const [
-    { data: carrier },
-    { data: recentReviews, count: reviewCount },
-    { data: ratingsData },
-    { count: jobsCompleted },
-    { count: activeQuotes },
-  ] = await Promise.all([
-    supabase
-      .from('carrier_profiles')
-      .select('*')
-      .eq('id', quote.carrier_id)
-      .single(),
-    supabase
-      .from('reviews')
-      .select('*', { count: 'exact' })
-      .eq('carrier_id', quote.carrier_id)
-      .order('created_at', { ascending: false })
-      .limit(1),
-    supabase
-      .from('reviews')
-      .select('rating')
-      .eq('carrier_id', quote.carrier_id),
-    supabase
-      .from('bookings')
-      .select('*', { count: 'exact', head: true })
-      .eq('carrier_id', quote.carrier_id),
-    supabase
-      .from('quotes')
-      .select('*', { count: 'exact', head: true })
-      .eq('carrier_id', quote.carrier_id)
-      .eq('status', 'pending'),
-  ])
+  const reviewCount = data.reviewCount ?? 0
+  const ratingsData = data.ratingsData ?? []
+  const jobsCompleted = data.jobsCompleted ?? 0
+  const activeQuotes = data.activeQuotes ?? 0
+  const conversationId = data.conversationId ?? null
 
-  // Fetch conversation — available as soon as this carrier has quoted
-  const { data: conv } = await supabase
-    .from('conversations')
-    .select('id')
-    .eq('job_id', jobId)
-    .eq('carrier_id', quote.carrier_id)
-    .maybeSingle()
-  const conversationId = conv?.id ?? null
-
-  const recentReview = recentReviews?.[0] ?? null
+  const recentReview = data.recentReview ?? null
   const avgRating =
     ratingsData?.length
       ? (

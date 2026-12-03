@@ -11,6 +11,7 @@ import {
   ImageIcon,
 } from 'lucide-react'
 import { ACCEPT, checkFileClient } from '@/lib/upload-rules'
+import { apiDelete, apiPost, apiUpload, ApiError } from '@/lib/api/client'
 
 export default function PhotosTab({
   carrierId,
@@ -44,21 +45,12 @@ export default function PhotosTab({
     formData.append('file', file)
 
     try {
-      const res = await fetch('/api/carriers/settings/photos', {
-        method: 'POST',
-        body: formData,
-      })
-      if (res.ok) {
-        const json = await res.json()
-        commitPhotos([...photos, json.data.url])
-        toast.success('Photo uploaded')
-        if (fileRef.current) fileRef.current.value = ''
-      } else {
-        const err = await res.json()
-        toast.error(err.error ?? 'Upload failed')
-      }
-    } catch {
-      toast.error('Upload failed')
+      const json = await apiUpload('/api/carriers/settings/photos', formData)
+      commitPhotos([...photos, json.data.url])
+      toast.success('Photo uploaded')
+      if (fileRef.current) fileRef.current.value = ''
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.data?.error ?? e.message : 'Upload failed')
     }
     setUploading(false)
   }
@@ -69,32 +61,30 @@ export default function PhotosTab({
     const key = url.split('.com/')[1]
     if (!key) return
 
-    const res = await fetch(
-      `/api/carriers/settings/photos/remove?key=${encodeURIComponent(key)}`,
-      { method: 'DELETE' },
-    )
-    if (res.ok) {
+    try {
+      await apiDelete(
+        `/api/carriers/settings/photos/remove?key=${encodeURIComponent(key)}`,
+      )
       commitPhotos(photos.filter((_, i) => i !== index))
       toast.success('Photo removed')
-    } else {
+    } catch {
       toast.error('Failed to remove')
     }
   }
 
   async function handleMakeProfilePhoto(index) {
     if (index === 0) return
-    const res = await fetch('/api/carriers/settings/photos/reorder', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ fromIndex: index, toIndex: 0 }),
-    })
-    if (res.ok) {
+    try {
+      await apiPost('/api/carriers/settings/photos/reorder', {
+        fromIndex: index,
+        toIndex: 0,
+      })
       const reordered = [...photos]
       const [moved] = reordered.splice(index, 1)
       reordered.unshift(moved)
       commitPhotos(reordered)
       toast.success('Profile photo set')
-    } else {
+    } catch {
       toast.error('Failed to update')
     }
   }
@@ -111,12 +101,12 @@ export default function PhotosTab({
     commitPhotos(reordered)
 
     // Persist reorder
-    const res = await fetch('/api/carriers/settings/photos/reorder', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ fromIndex: index, toIndex: newIndex }),
-    })
-    if (!res.ok) {
+    try {
+      await apiPost('/api/carriers/settings/photos/reorder', {
+        fromIndex: index,
+        toIndex: newIndex,
+      })
+    } catch {
       commitPhotos(previous)
       toast.error('Failed to reorder')
     }

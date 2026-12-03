@@ -1,5 +1,5 @@
-import { createClient, supabaseAdmin } from '@/lib/db'
 import { getAuthUser } from '@/lib/auth'
+import { serverApiJson } from '@/lib/server-api'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import {
@@ -35,91 +35,32 @@ export const dynamic = 'force-dynamic'
 
 export default async function CustomerJobDetailPage({ params }) {
   const user = await getAuthUser()
-  const supabase = await createClient()
   if (!user) redirect('/login')
 
   const { id } = await params
 
-  const { data: job } = await supabase
-    .from('jobs')
-    .select('*, job_items(*), job_photos(*)')
-    .eq('id', id)
-    .eq('customer_id', user.id)
-    .single()
+  let pageData
+  try {
+    pageData = await serverApiJson(`/api/pages/customer-job/${id}`)
+  } catch (err) {
+    if (err.status === 404) {
+      return <p className="py-20 text-center text-slate-400">Job not found.</p>
+    }
+    if (err.status === 401) redirect('/login')
+    throw err
+  }
+
+  const job = pageData.job
+  const enrichedQuotes = pageData.quotes ?? []
+  const booking = pageData.booking
+  const conversationsByCarrier = pageData.conversationsByCarrier ?? {}
+  const existingReview = pageData.existingReview
+  const carrierContact = pageData.carrierContact
+  const cancelledCarrier = pageData.cancelledCarrier
 
   if (!job) {
     return <p className="py-20 text-center text-slate-400">Job not found.</p>
   }
-
-  const { data: quotes } = await supabase
-    .from('quotes')
-    .select('*, carrier_profiles(public_name, profile_description, phone)')
-    .eq('job_id', id)
-    .neq('status', 'withdrawn')
-    .order('price', { ascending: true })
-
-  const enrichedQuotes = await Promise.all(
-    (quotes ?? []).map(async (quote) => {
-      const { data: carrier } = await supabase
-        .from('carrier_profiles')
-        .select('*')
-        .eq('id', quote.carrier_id)
-        .single()
-
-      const { data: reviews } = await supabase
-        .from('reviews')
-        .select('*')
-        .eq('carrier_id', quote.carrier_id)
-        .order('created_at', { ascending: false })
-        .limit(1)
-
-      return { ...quote, carrier, recentReview: reviews?.[0] ?? null }
-    }),
-  )
-
-  const { data: booking } = await supabase
-    .from('bookings')
-    .select('*')
-    .eq('job_id', job.id)
-    .order('created_at', { ascending: false })
-    .limit(1)
-    .maybeSingle()
-
-  const { data: conversations } = await supabase
-    .from('conversations')
-    .select('id, carrier_id')
-    .eq('job_id', job.id)
-
-  const conversationsByCarrier = Object.fromEntries(
-    (conversations ?? []).map((c) => [c.carrier_id, c.id]),
-  )
-
-  const { data: existingReview } =
-    booking?.status === 'completed'
-      ? await supabaseAdmin
-          .from('reviews')
-          .select('id, rating')
-          .eq('booking_id', booking.id)
-          .maybeSingle()
-      : { data: null }
-
-  const { data: carrierContact } =
-    booking && booking.status !== 'cancelled'
-      ? await supabase
-          .from('carrier_profiles')
-          .select('public_name, phone, city')
-          .eq('id', booking.carrier_id)
-          .single()
-      : { data: null }
-
-  const { data: cancelledCarrier } =
-    booking?.status === 'cancelled'
-      ? await supabase
-          .from('carrier_profiles')
-          .select('public_name')
-          .eq('id', booking.carrier_id)
-          .single()
-      : { data: null }
 
   const items = job.job_items || []
   const photos = job.job_photos || []

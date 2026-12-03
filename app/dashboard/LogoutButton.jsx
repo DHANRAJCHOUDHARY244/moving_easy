@@ -1,9 +1,11 @@
 'use client'
 
+import { apiPost } from '@/lib/api/client'
+
 export default function LogoutButton() {
   const handleLogout = async () => {
     try {
-      await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' })
+      await apiPost('/api/auth/logout', {})
     } catch {
       /* still leave the session UI */
     }

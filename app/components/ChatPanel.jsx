@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { toast } from 'sonner'
 import { Send } from 'lucide-react'
+import { apiGet, apiPost } from '@/lib/api/client'
 
 export default function ChatPanel({
   conversationId,
@@ -18,16 +19,15 @@ export default function ChatPanel({
   const didInitialScrollRef = useRef(false)
 
   const loadMessages = useCallback(async () => {
-    const res = await fetch(
-      `/api/chat/messages?conversationId=${encodeURIComponent(conversationId)}`,
-      { credentials: 'include' },
-    )
-    if (!res.ok) {
-      console.error('[ChatPanel] Fetch failed:', res.status)
+    try {
+      const json = await apiGet(
+        `/api/chat/messages?conversationId=${encodeURIComponent(conversationId)}`,
+      )
+      return json.messages ?? []
+    } catch (e) {
+      console.error('[ChatPanel] Fetch failed:', e.message)
       return null
     }
-    const json = await res.json()
-    return json.messages ?? []
   }, [conversationId])
 
   const applyMessages = useCallback((data) => {
@@ -94,12 +94,7 @@ export default function ChatPanel({
   const lastIncomingId = [...messages].reverse().find((m) => m.sender_id !== currentUserId)?.id
   useEffect(() => {
     if (loading) return
-    fetch('/api/chat/read', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({ conversationId }),
-    }).catch(() => {})
+    apiPost('/api/chat/read', { conversationId }).catch(() => {})
   }, [conversationId, lastIncomingId, loading])
 
   const send = async () => {
@@ -109,27 +104,15 @@ export default function ChatPanel({
     setSending(true)
     setText('')
 
-    const res = await fetch('/api/chat/messages', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({ conversationId, content: body }),
-    })
-
-    if (!res.ok) {
-      toast.error('Failed to send message')
-      setText(body)
-    } else {
-      const json = await res.json()
+    try {
+      const json = await apiPost('/api/chat/messages', { conversationId, content: body })
       if (json.message) {
         setMessages((prev) => [...prev, json.message])
       }
-      fetch('/api/chat/notify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ conversationId }),
-      }).catch(() => {})
+      apiPost('/api/chat/notify', { conversationId }).catch(() => {})
+    } catch {
+      toast.error('Failed to send message')
+      setText(body)
     }
 
     setSending(false)

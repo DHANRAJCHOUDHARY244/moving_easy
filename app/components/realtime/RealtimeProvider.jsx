@@ -10,6 +10,8 @@ import {
   useState,
 } from 'react'
 import { useRouter } from 'next/navigation'
+import { useQueryClient } from '@tanstack/react-query'
+import { apiPost } from '@/lib/api/client'
 import { toast } from 'sonner'
 import { connectSocket, disconnectSocket, getSocket } from '@/lib/socket-client'
 import { playNotificationSound } from '@/lib/notification-sound'
@@ -33,6 +35,7 @@ export function useRealtime() {
 
 export default function RealtimeProvider({ enabled = false, children }) {
   const router = useRouter()
+  const queryClient = useQueryClient()
   const [connected, setConnected] = useState(false)
   const [lastEventAt, setLastEventAt] = useState(null)
   const listenersRef = useRef(new Set())
@@ -88,6 +91,8 @@ export default function RealtimeProvider({ enabled = false, children }) {
 
     const onNotificationEvent = (payload) => {
       setLastEventAt(Date.now())
+      queryClient.invalidateQueries({ queryKey: ['pages'] })
+      queryClient.invalidateQueries({ queryKey: ['notifications'] })
       for (const fn of listenersRef.current) {
         try {
           fn(payload)
@@ -99,12 +104,14 @@ export default function RealtimeProvider({ enabled = false, children }) {
 
     const onRefresh = (payload) => {
       setLastEventAt(Date.now())
+      queryClient.invalidateQueries({ queryKey: ['pages'] })
+      queryClient.invalidateQueries({ queryKey: ['notifications'] })
       scheduleRefresh(payload?.reason || 'refresh')
     }
 
     const onForceLogout = async () => {
       try {
-        await fetch('/api/auth/logout', { method: 'POST' })
+        await apiPost('/api/auth/logout', {})
       } catch {
         /* ignore */
       }
@@ -144,7 +151,7 @@ export default function RealtimeProvider({ enabled = false, children }) {
       disconnectSocket()
       setConnected(false)
     }
-  }, [enabled, scheduleRefresh])
+  }, [enabled, scheduleRefresh, queryClient])
 
   const value = useMemo(
     () => ({

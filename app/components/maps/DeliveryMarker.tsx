@@ -1,10 +1,5 @@
 /**
- * `<DeliveryMarker />` — Red delivery pin for Leaflet maps.
- *
- * Uses a custom `L.divIcon` with an inline SVG so no external icon
- * image is needed. The icon can be replaced later by swapping the SVG.
- *
- * @module components/maps/DeliveryMarker
+ * Red delivery pin with optional access notes in the popup.
  */
 
 'use client'
@@ -15,25 +10,10 @@ import L from 'leaflet'
 import type { Location } from '@/types/maps'
 import { isValidLatLng } from '@/types/maps'
 
-// ---------------------------------------------------------------------------
-// Props
-// ---------------------------------------------------------------------------
-
 interface DeliveryMarkerProps {
-  /** Delivery location data. */
   location: Location
 }
 
-// ---------------------------------------------------------------------------
-// Custom icon factory
-// ---------------------------------------------------------------------------
-
-/**
- * Creates a red delivery pin divIcon with label "B".
- *
- * Same shape as the pickup pin but coloured red (destructive/endpoint).
- * SVG is inlined so the icon can be hot-swapped without changing imports.
- */
 function createDeliveryIcon(): L.DivIcon {
   const svg = `
     <svg xmlns="http://www.w3.org/2000/svg" width="32" height="42" viewBox="0 0 32 42">
@@ -58,38 +38,33 @@ function getDeliveryIcon(): L.DivIcon {
   return _deliveryIcon
 }
 
-// ---------------------------------------------------------------------------
-// Component
-// ---------------------------------------------------------------------------
-
-/**
- * Renders a red delivery marker at the given location.
- *
- * If the coordinates are invalid, nothing is rendered (no crash).
- */
-const DeliveryMarker = memo(function DeliveryMarker({ location }: DeliveryMarkerProps) {
+const DeliveryMarker = memo(function DeliveryMarker({
+  location,
+}: DeliveryMarkerProps) {
   const icon = useMemo(() => getDeliveryIcon(), [])
 
   if (!isValidLatLng({ lat: location.latitude, lng: location.longitude })) {
     return null
   }
 
-  const popupText = [
-    `📍 ${location.address}`,
-    `Lat: ${location.latitude.toFixed(6)}`,
-    `Lng: ${location.longitude.toFixed(6)}`,
-  ].join('<br/>')
-
   return (
-    <Marker
-      position={[location.latitude, location.longitude]}
-      icon={icon}
-    >
+    <Marker position={[location.latitude, location.longitude]} icon={icon}>
       <Popup>
-        <div
-          className="text-sm leading-relaxed"
-          dangerouslySetInnerHTML={{ __html: popupText }}
-        />
+        <div className="min-w-[160px] text-sm leading-relaxed">
+          <p className="font-semibold text-rose-800">Delivery</p>
+          <p className="mt-0.5 text-slate-800">{location.address}</p>
+          {location.floor ? (
+            <p className="mt-1 text-xs text-slate-600">Floor: {location.floor}</p>
+          ) : null}
+          {location.accessNote ? (
+            <p className="mt-0.5 text-xs text-slate-600">
+              Access: {location.accessNote}
+            </p>
+          ) : null}
+          {location.note ? (
+            <p className="mt-0.5 text-xs text-slate-500">{location.note}</p>
+          ) : null}
+        </div>
       </Popup>
     </Marker>
   )

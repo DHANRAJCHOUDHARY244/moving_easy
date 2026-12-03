@@ -6,16 +6,14 @@ import {
   Shield,
   Wallet,
 } from 'lucide-react'
-import { createClient } from '@/lib/db'
 import { getAuthUser } from '@/lib/auth'
+import { serverApiJson } from '@/lib/server-api'
 import QuoteForm from './QuoteForm'
 import ChatPanel from '@/components/ChatPanel'
 import BookingActions from '@/components/BookingActions'
 import ProfileChecklist from '@/components/ProfileChecklist'
-import { loadChecklist } from '@/lib/carrier-profile'
 import JobBids from './JobBids'
 import MyQuotePreview from './MyQuotePreview'
-import { loadJobCompetition } from '@/lib/carrier-quotes'
 import {
   JobBackBar,
   JobRouteHeader,
@@ -31,7 +29,8 @@ import {
   jobTitle,
   shortAddress,
 } from '@/lib/quotes'
-import { getCompanySettings } from '@/lib/company-settings'
+import ServiceAreaBadge from '@/components/maps/ServiceAreaBadge'
+import RouteMismatchChip from '@/components/maps/RouteMismatchChip'
 
 export const dynamic = 'force-dynamic'
 
@@ -94,30 +93,34 @@ export default async function CarrierJobDetailPage({ params }) {
     )
   }
 
-  const supabase = await createClient()
+  let pageData
+  try {
+    pageData = await serverApiJson(`/api/pages/carrier-job/${id}`)
+  } catch (err) {
+    if (err.status === 404) {
+      return <p className="py-20 text-center text-slate-400">Job not found.</p>
+    }
+    throw err
+  }
 
-  const { data: carrier } = await supabase
-    .from('carrier_profiles')
-    .select('wallet_balance, application_status')
-    .eq('id', user.id)
-    .single()
+  const checklist = pageData.checklist
+  const applicationStatus =
+    pageData.application_status ?? pageData.carrier?.application_status
 
-  const checklist = await loadChecklist(user.id)
-
-  if (carrier?.application_status !== 'active') {
+  if (!pageData.active) {
     return (
       <div className="mx-auto max-w-lg px-4 py-24 text-center">
         <h1 className="mb-3 text-2xl font-bold">
-          {carrier?.application_status === 'pending'
+          {applicationStatus === 'pending'
             ? 'Application under review'
             : 'Account not active'}
         </h1>
         <p className="text-slate-500">
-          {carrier?.application_status === 'pending'
+          {applicationStatus === 'pending'
             ? "Your carrier application is pending approval. You'll be able to quote on jobs once an admin reviews and approves your profile."
             : 'Your carrier account is not currently active. Please contact support if you believe this is an error.'}
         </p>
-        {carrier?.application_status === 'pending' && (
+        {applicationStatus === 'pending' && (
           <div className="mt-8 text-left">
             <ProfileChecklist
               checklist={checklist}
@@ -130,95 +133,26 @@ export default async function CarrierJobDetailPage({ params }) {
     )
   }
 
-  const walletBalance = carrier?.wallet_balance ?? 0
-
-  const { data: job } = await supabase
-    .from('jobs')
-    .select(
-      `
-      *,
-      job_items(*),
-      job_photos(*)
-    `,
-    )
-    .eq('id', id)
-    .single()
-
-  const { data: existingQuote } = await supabase
-    .from('quotes')
-    .select('*')
-    .eq('job_id', id)
-    .eq('carrier_id', user.id)
-    .maybeSingle()
-
-  const liveQuote = existingQuote?.status === 'withdrawn' ? null : existingQuote
-
-  let conversationId = null
-  if (existingQuote) {
-    const { data: conv } = await supabase
-      .from('conversations')
-      .select('id')
-      .eq('job_id', id)
-      .eq('carrier_id', user.id)
-      .maybeSingle()
-    conversationId = conv?.id ?? null
-  }
-
+  const job = pageData.job
   if (!job) {
     return <p className="py-20 text-center text-slate-400">Job not found.</p>
   }
 
+  const walletBalance = pageData.walletBalance ?? 0
+  const existingQuote = pageData.existingQuote
+  const liveQuote = pageData.liveQuote
+  const conversationId = pageData.conversationId ?? null
+  const company = pageData.company ?? {}
+  const competition = pageData.competition
+  const preview = pageData.preview
+  const myBooking = pageData.myBooking
+  const canQuote = !!pageData.canQuote
+  const lostToOther = !!pageData.lostToOther
+
   const photos = job.job_photos || []
   const items = job.job_items || []
-  const km = distanceKm(job)
-  const company = await getCompanySettings()
-
-  let competition = null
-  let preview = null
-  let myBooking = null
-  if (liveQuote) {
-    const { data: booking } = await supabase
-      .from('bookings')
-      .select(
-        'id, status, completed_at, cancelled_at, cancelled_by, cancellation_reason',
-      )
-      .eq('job_id', id)
-      .eq('carrier_id', user.id)
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle()
-    myBooking = booking
-
-    competition = (await loadJobCompetition([id], user.id))[id]
-    const [{ data: profile }, { count: jobsCompleted }, { data: insurance }] =
-      await Promise.all([
-        supabase.from('carrier_profiles').select('*').eq('id', user.id).single(),
-        supabase
-          .from('bookings')
-          .select('id', { count: 'exact', head: true })
-          .eq('carrier_id', user.id)
-          .eq('status', 'completed'),
-        supabase
-          .from('carrier_insurance')
-          .select('id, provider_name, coverage_amount, status')
-          .eq('carrier_id', user.id),
-      ])
-    const others = competition.bids.filter((b) => !b.isMine).map((b) => b.price)
-    preview = {
-      carrier: profile,
-      jobsCompleted: jobsCompleted ?? 0,
-      insurance: insurance ?? [],
-      lowestOther: others.length ? Math.min(...others) : null,
-      canAmend:
-        liveQuote.status === 'pending' &&
-        ['open', 'quoted'].includes(job.status),
-    }
-  }
-
-  const canQuote = ['open', 'quoted'].includes(job.status) && !liveQuote
-  const lostToOther =
-    ['booked', 'completed'].includes(job.status) &&
-    liveQuote?.status !== 'accepted'
+  const km =
+    pageData.distanceKm != null ? pageData.distanceKm : distanceKm(job)
 
   return (
     <div>
@@ -235,10 +169,25 @@ export default async function CarrierJobDetailPage({ params }) {
 
       <JobRouteHeader
         job={job}
-        km={km}
+        km={
+          job.route_distance_m != null
+            ? Math.round((Number(job.route_distance_m) / 1000) * 10) / 10
+            : km
+        }
         accentLabel={liveQuote ? 'Your bid' : null}
         accentValue={liveQuote ? Number(liveQuote.price) : null}
       />
+
+      <div className="mb-3 flex flex-wrap gap-2">
+        <ServiceAreaBadge
+          unknown={!job.has_service_area}
+          inside={!!job.in_service_area}
+        />
+        <RouteMismatchChip
+          routeDistanceM={job.route_distance_m}
+          haversineKm={job.approx_km ?? km}
+        />
+      </div>
 
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <MetaTile icon={Layers} label="Job type" value={jobTitle(job)} />
@@ -249,8 +198,14 @@ export default async function CarrierJobDetailPage({ params }) {
         />
         <MetaTile
           icon={Route}
-          label="Distance"
-          value={km != null ? `~${km} km` : 'Approx. TBD'}
+          label="Drive"
+          value={
+            job.route_distance_m != null
+              ? `${(Number(job.route_distance_m) / 1000).toFixed(1)} km`
+              : km != null
+                ? `~${km} km`
+                : 'Approx. TBD'
+          }
         />
         <MetaTile
           icon={MapPin}

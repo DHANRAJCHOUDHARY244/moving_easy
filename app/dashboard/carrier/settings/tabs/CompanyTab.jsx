@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { toast } from 'sonner'
 import { companySchema } from '../schemas'
+import { apiPatch, ApiError } from '@/lib/api/client'
 
 export default function CompanyTab({ carrier }) {
   const {
@@ -26,15 +27,11 @@ export default function CompanyTab({ carrier }) {
   const isGst = watch('is_gst_registered')
 
   async function onSubmit(data) {
-    const res = await fetch('/api/carriers/settings/company', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    })
-    if (res.ok) toast.success('Company details updated')
-    else {
-      const err = await res.json()
-      toast.error(err.error ?? 'Failed to update')
+    try {
+      await apiPatch('/api/carriers/settings/company', data)
+      toast.success('Company details updated')
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.data?.error ?? e.message : 'Failed to update')
     }
   }
 

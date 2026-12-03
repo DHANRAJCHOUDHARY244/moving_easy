@@ -1,32 +1,30 @@
-import { createClient } from '@/lib/db'
+import { serverApiJson } from '@/lib/server-api'
 import Link from 'next/link'
 import Image from 'next/image'
 import ExpandableDescription from './ExpandableDescription'
 import CarrierReviewsList from './CarrierReviewsList'
 
 export default async function CarrierProfilePage({ params }) {
-  const supabase = await createClient()
   const { id } = await params
 
-  const [
-    { data: carrier },
-    { data: reviews, count: reviewCount },
-    { count: totalJobs },
-  ] = await Promise.all([
-    supabase.from('carrier_profiles').select('*').eq('id', id).single(),
-    supabase
-      .from('reviews')
-      .select('*, jobs(type, pickup_address, delivery_address)', {
-        count: 'exact',
-      })
-      .eq('carrier_id', id)
-      .order('created_at', { ascending: false }),
-    supabase
-      .from('bookings')
-      .select('*', { count: 'exact', head: true })
-      .eq('carrier_id', id)
-      .eq('status', 'completed'),
-  ])
+  let data
+  try {
+    data = await serverApiJson(`/api/pages/carrier-public/${id}`)
+  } catch (err) {
+    if (err.status === 404) {
+      return (
+        <p className="px-4 py-16 text-center text-sm text-zinc-400">
+          Carrier not found.
+        </p>
+      )
+    }
+    throw err
+  }
+
+  const carrier = data.carrier
+  const reviews = data.reviews ?? []
+  const reviewCount = data.reviewCount ?? reviews.length
+  const totalJobs = data.totalJobs ?? 0
 
   if (!carrier) {
     return (

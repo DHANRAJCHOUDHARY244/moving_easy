@@ -34,19 +34,19 @@ export default function CarriersFilters({ status, q, pageSize }) {
   }
 
   return (
-    <div className="flex flex-col gap-3 mb-4">
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="flex gap-1 bg-white border border-gray-200 rounded-lg p-1 w-fit flex-wrap">
+    <div className="mb-1 flex flex-col gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <div className="flex w-fit flex-wrap gap-1 rounded-xl border border-teal-100 bg-teal-50/40 p-1">
           {TABS.map((tab) => (
             <button
               key={tab.value}
               type="button"
               disabled={pending}
               onClick={() => update({ status: tab.value, q, pageSize })}
-              className={`px-3 py-1.5 text-sm font-medium rounded-md transition-colors ${
+              className={`rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors ${
                 (status || 'all') === tab.value
-                  ? 'bg-gray-900 text-white'
-                  : 'text-gray-600 hover:bg-gray-50'
+                  ? 'bg-teal-600 text-white shadow-sm'
+                  : 'text-slate-600 hover:bg-white hover:text-teal-800'
               }`}
             >
               {tab.label}
@@ -54,7 +54,7 @@ export default function CarriersFilters({ status, q, pageSize }) {
           ))}
         </div>
         <form
-          className="flex-1 flex gap-2"
+          className="flex flex-1 gap-2"
           onSubmit={(e) => {
             e.preventDefault()
             const form = new FormData(e.currentTarget)
@@ -69,18 +69,18 @@ export default function CarriersFilters({ status, q, pageSize }) {
             name="q"
             defaultValue={q || ''}
             placeholder="Search name, company, phone…"
-            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full rounded-xl border border-teal-100 bg-white px-3 py-2 text-sm outline-none focus:border-teal-400 focus:ring-2 focus:ring-teal-200"
           />
           <button
             type="submit"
             disabled={pending}
-            className="shrink-0 px-4 py-2 text-sm font-semibold rounded-lg bg-gray-900 text-white hover:bg-gray-700 disabled:opacity-50"
+            className="shrink-0 rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-teal-600/20 hover:bg-teal-500 disabled:opacity-50"
           >
             Search
           </button>
         </form>
       </div>
-      <div className="flex items-center gap-2 text-sm text-gray-500">
+      <div className="flex items-center gap-2 text-sm text-slate-500">
         <span>Rows per page</span>
         <select
           value={pageSize}
@@ -88,7 +88,7 @@ export default function CarriersFilters({ status, q, pageSize }) {
           onChange={(e) =>
             update({ status: status || 'all', q, pageSize: e.target.value })
           }
-          className="border border-gray-200 rounded-lg px-2 py-1.5 text-sm bg-white"
+          className="rounded-xl border border-teal-100 bg-white px-2 py-1.5 text-sm outline-none focus:border-teal-400"
         >
           {PAGE_SIZES.map((n) => (
             <option key={n} value={n}>

@@ -1,10 +1,10 @@
-import { createClient } from '@/lib/db'
 import { getAuthUser } from '@/lib/auth'
+import { serverApiJson } from '@/lib/server-api'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import BookingActions from '@/components/BookingActions'
+import BookingRouteMapCard from '@/components/jobs/BookingRouteMapCard'
 import { platformFee } from '@/lib/quotes'
-import { getCompanySettings } from '@/lib/company-settings'
 import ListPagination from '@/components/ListPagination'
 import { parseListPage } from '@/lib/list-pagination'
 
@@ -22,75 +22,36 @@ const STATUS_LABELS = {
 
 export default async function CarrierBookingsPage({ searchParams }) {
   const user = await getAuthUser()
-  const supabase = await createClient()
   if (!user) redirect('/login')
-  const company = await getCompanySettings()
-  const feeRate = company.platform_fee_rate
-  const feePct = Math.round(feeRate * 10000) / 100
 
   const sp = await searchParams
   let { page, pageSize } = parseListPage(sp)
+  const qs = new URLSearchParams({
+    page: String(page),
+    pageSize: String(pageSize),
+  })
 
-  const [
-    { count: confirmedCount },
-    { count: completedCount },
-    { count: cancelledCount },
-    { count: totalCount },
-  ] = await Promise.all([
-    supabase
-      .from('bookings')
-      .select('*', { count: 'exact', head: true })
-      .eq('carrier_id', user.id)
-      .eq('status', 'confirmed'),
-    supabase
-      .from('bookings')
-      .select('*', { count: 'exact', head: true })
-      .eq('carrier_id', user.id)
-      .eq('status', 'completed'),
-    supabase
-      .from('bookings')
-      .select('*', { count: 'exact', head: true })
-      .eq('carrier_id', user.id)
-      .eq('status', 'cancelled'),
-    supabase
-      .from('bookings')
-      .select('*', { count: 'exact', head: true })
-      .eq('carrier_id', user.id),
-  ])
-
-  const total = totalCount ?? 0
-  const totalPages = Math.max(1, Math.ceil(total / pageSize) || 1)
-  if (page > totalPages && total > 0) page = totalPages
-
-  const from = (page - 1) * pageSize
-  const to = from + pageSize - 1
-
-  const { data: bookings, error: bookingsError } = await supabase
-    .from('bookings')
-    .select(
-      `
-      *,
-      jobs (
-        id, type, pickup_address, delivery_address,
-        move_date_from, move_date_to, description
-      ),
-      quotes (price, message)
-    `,
-    )
-    .eq('carrier_id', user.id)
-    .order('created_at', { ascending: false })
-    .range(from, to)
-
-  if (bookingsError) {
-    console.error('[CarrierBookingsPage] Supabase error:', bookingsError)
+  let data
+  let bookingsError = null
+  try {
+    data = await serverApiJson(`/api/pages/carrier-bookings?${qs}`)
+  } catch (err) {
+    console.error('[CarrierBookingsPage]', err?.message || err)
+    bookingsError = err
+    data = {}
   }
 
-  // Mark all unseen (not just this page)
-  await supabase
-    .from('bookings')
-    .update({ viewed_by_carrier: true })
-    .eq('carrier_id', user.id)
-    .eq('viewed_by_carrier', false)
+  const company = data.company ?? {}
+  const feeRate = company.platform_fee_rate ?? 0
+  const feePct = Math.round(feeRate * 10000) / 100
+
+  page = data.page ?? page
+  pageSize = data.pageSize ?? pageSize
+  const confirmedCount = data.confirmedCount ?? 0
+  const completedCount = data.completedCount ?? 0
+  const cancelledCount = data.cancelledCount ?? 0
+  const total = data.total ?? 0
+  const bookings = data.bookings ?? []
 
   return (
     <div>
@@ -183,10 +144,16 @@ export default async function CarrierBookingsPage({ searchParams }) {
                     </Link>
                   </div>
 
-                  <p className="mb-4 line-clamp-2 text-sm font-medium text-gray-800">
+                  <p className="mb-3 line-clamp-2 text-sm font-medium text-gray-800">
                     {booking.jobs?.pickup_address?.split(',')[0]} →{' '}
                     {booking.jobs?.delivery_address?.split(',')[0]}
                   </p>
+
+                  <BookingRouteMapCard
+                    job={booking.jobs}
+                    defaultOpen={booking.status === 'confirmed'}
+                    className="mb-4"
+                  />
 
                   {booking.status === 'cancelled' && (
                     <p className="mb-4 rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-500">

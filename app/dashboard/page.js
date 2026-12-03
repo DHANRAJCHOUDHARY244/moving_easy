@@ -1,57 +1,45 @@
-import { createClient } from '@/lib/db'
 import { getAuthUser } from '@/lib/auth'
+import { serverApiJson } from '@/lib/server-api'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import LogoutButton from './LogoutButton'
 import ListPagination from '@/components/ListPagination'
 import { parseListPage } from '@/lib/list-pagination'
+import LiveAdminsStrip from '@/components/support/LiveAdminsStrip'
 
 export default async function CustomerDashboardPage({ searchParams }) {
   const user = await getAuthUser()
-  const supabase = await createClient()
   if (!user) redirect('/login')
 
   const sp = await searchParams
   let { page, pageSize } = parseListPage(sp)
 
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('first_name, role')
-    .eq('id', user.id)
-    .single()
+  const qs = new URLSearchParams({
+    page: String(page),
+    pageSize: String(pageSize),
+  })
 
+  let data
+  try {
+    data = await serverApiJson(`/api/pages/customer-dashboard?${qs}`)
+  } catch (err) {
+    if (err.status === 401) redirect('/login')
+    throw err
+  }
+
+  const profile = data.profile
   if (profile?.role === 'carrier') redirect('/dashboard/carrier')
 
-  const { count: totalJobs } = await supabase
-    .from('jobs')
-    .select('*', { count: 'exact', head: true })
-    .eq('customer_id', user.id)
-
-  const total = totalJobs ?? 0
-  const totalPages = Math.max(1, Math.ceil(total / pageSize) || 1)
-  if (page > totalPages && total > 0) page = totalPages
-
-  const from = (page - 1) * pageSize
-  const to = from + pageSize - 1
-
-  // Alert banner needs pending-quote signal across all jobs (lightweight)
-  const [{ data: jobs }, { data: openJobs }] = await Promise.all([
-    supabase
-      .from('jobs')
-      .select('*, quotes(id, price, status)')
-      .eq('customer_id', user.id)
-      .order('created_at', { ascending: false })
-      .range(from, to),
-    supabase
-      .from('jobs')
-      .select('id, status, quotes(id, price, status)')
-      .eq('customer_id', user.id)
-      .eq('status', 'open'),
-  ])
+  page = data.page ?? page
+  pageSize = data.pageSize ?? pageSize
+  const total = data.total ?? 0
+  const jobs = data.jobs ?? []
+  const openJobs = data.openJobs ?? []
 
   const jobsWithPendingQuotes =
-    openJobs?.filter((job) => job.quotes?.some((q) => q.status === 'pending')) ??
-    []
+    openJobs.filter((job) =>
+      job.quotes?.some((q) => q.status === 'pending'),
+    ) ?? []
 
   const allPendingQuotes = jobsWithPendingQuotes
     .flatMap((j) => j.quotes.filter((q) => q.status === 'pending'))
@@ -66,6 +54,18 @@ export default async function CustomerDashboardPage({ searchParams }) {
         Hi {profile?.first_name}
       </h1>
 
+      <div className="mb-5">
+        <LiveAdminsStrip />
+      </div>
+      <div className="mb-6">
+        <Link
+          href="/dashboard/support"
+          className="inline-flex rounded-full bg-teal-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-teal-500"
+        >
+          Chat with support
+        </Link>
+      </div>
+
       <nav className="mb-8 hidden gap-6 border-b border-gray-200 md:flex">
         <Link
           href="/get-prices"
@@ -78,6 +78,12 @@ export default async function CustomerDashboardPage({ searchParams }) {
           className="border-b-2 border-gray-900 pb-3 text-sm font-bold text-gray-900"
         >
           My Deliveries ({total})
+        </Link>
+        <Link
+          href="/dashboard/support"
+          className="pb-3 text-sm text-gray-500 hover:text-gray-900"
+        >
+          Support
         </Link>
         <Link
           href="/dashboard/account"

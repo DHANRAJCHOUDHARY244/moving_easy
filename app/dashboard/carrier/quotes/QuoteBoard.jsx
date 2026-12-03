@@ -14,6 +14,7 @@ import {
   shortJobRef,
 } from '@/lib/quotes'
 import ClientPagination from '@/components/ClientPagination'
+import { apiPatch, ApiError } from '@/lib/api/client'
 
 const PAGE_SIZE = 10
 
@@ -435,18 +436,17 @@ function PositionCell({ row }) {
 
   async function matchLowest() {
     setBusy(true)
-    const res = await fetch(`/api/quotes/${row.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'match_lowest' }),
-    })
-    const data = await res.json().catch(() => ({}))
-    setBusy(false)
-    if (!res.ok) {
-      toast.error(data.error || 'Could not update your price')
+    try {
+      const data = await apiPatch(`/api/quotes/${row.id}`, { action: 'match_lowest' })
+      toast.success(`Price matched at ${formatMoney(data.quote?.price ?? data.price)}`)
+    } catch (e) {
+      toast.error(
+        e instanceof ApiError ? e.data?.error || e.message : 'Could not update your price',
+      )
+      setBusy(false)
       return
     }
-    toast.success(`Price matched at ${formatMoney(data.quote?.price ?? data.price)}`)
+    setBusy(false)
     router.refresh()
   }
 
@@ -505,19 +505,15 @@ function NotesCell({ quoteId, initial }) {
       return
     }
     setBusy(true)
-    const res = await fetch(`/api/quotes/${quoteId}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'notes', notes: draft }),
-    })
-    setBusy(false)
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}))
-      toast.error(data.error || 'Could not save note')
-      return
+    try {
+      await apiPatch(`/api/quotes/${quoteId}`, { action: 'notes', notes: draft })
+      setSaved(draft.trim())
+      setEditing(false)
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.data?.error || e.message : 'Could not save note')
+    } finally {
+      setBusy(false)
     }
-    setSaved(draft.trim())
-    setEditing(false)
   }
 
   if (!editing) {

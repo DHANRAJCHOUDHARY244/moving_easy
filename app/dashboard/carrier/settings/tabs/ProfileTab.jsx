@@ -5,6 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { toast } from 'sonner'
 import { Sparkles } from 'lucide-react'
 import { profileSchema } from '../schemas'
+import { apiPatch, ApiError } from '@/lib/api/client'
 
 const PAYMENT_OPTIONS = [
   'Cash', 'Bank Transfer', 'Credit Card', 'Debit Card', 'PayPal', 'Cheque',
@@ -30,15 +31,11 @@ export default function ProfileTab({ carrier }) {
   const description = watch('profile_description')
 
   async function onSubmit(data) {
-    const res = await fetch('/api/carriers/settings/profile', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    })
-    if (res.ok) toast.success('Profile updated')
-    else {
-      const err = await res.json()
-      toast.error(err.error ?? 'Failed to update')
+    try {
+      await apiPatch('/api/carriers/settings/profile', data)
+      toast.success('Profile updated')
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.data?.error ?? e.message : 'Failed to update')
     }
   }
 

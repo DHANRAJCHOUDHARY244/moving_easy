@@ -6,6 +6,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Eye, EyeOff } from 'lucide-react'
 import { resetPasswordSchema } from '@/lib/validations/auth'
+import { apiPost, ApiError } from '@/lib/api/client'
 
 export default function SetPasswordPage() {
   const router = useRouter()
@@ -16,15 +17,14 @@ export default function SetPasswordPage() {
   })
 
   async function onSubmit(data) {
-    const res = await fetch('/api/auth/set-password', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify(data),
-    })
-    const json = await res.json().catch(() => ({}))
-    if (!res.ok) {
-      form.setError('root', { message: json.error || 'Could not update password' })
+    let json
+    try {
+      json = await apiPost('/api/auth/set-password', data)
+    } catch (e) {
+      form.setError('root', {
+        message:
+          e instanceof ApiError ? e.data?.error || e.message : 'Could not update password',
+      })
       return
     }
     router.replace(json.home || '/dashboard')

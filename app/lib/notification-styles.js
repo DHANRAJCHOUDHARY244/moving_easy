@@ -11,6 +11,7 @@ import {
 
 export const NOTIFICATION_STYLE = {
   chat_message: { icon: MessageSquare, bg: 'bg-blue-100', fg: 'text-blue-700' },
+  support_message: { icon: MessageSquare, bg: 'bg-teal-100', fg: 'text-teal-700' },
   new_quote: { icon: FileText, bg: 'bg-teal-100', fg: 'text-teal-700' },
   quote_accepted: { icon: PackageCheck, bg: 'bg-green-100', fg: 'text-green-700' },
   booking_completed: { icon: CircleCheck, bg: 'bg-teal-100', fg: 'text-teal-700' },
@@ -36,9 +37,9 @@ export function mapNotificationRow(n) {
       (n.type === 'chat_message' ? 'New message' : 'Notification'),
     content: n.content,
     link: n.link,
-    jobId: n.job_id,
-    isRead: !!n.is_read,
-    createdAt: n.created_at,
+    jobId: n.jobId ?? n.job_id ?? null,
+    isRead: !!(n.isRead ?? n.is_read),
+    createdAt: n.createdAt ?? n.created_at ?? null,
   }
 }
 

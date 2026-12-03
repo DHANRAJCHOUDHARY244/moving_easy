@@ -1,50 +1,19 @@
 /**
- * OpenRouteService Directions API client.
+ * Driving-route client — prefers Moving Easy backend proxy
+ * (`POST /api/routing/directions`) so keys and OSRM stay server-side.
  *
- * Uses the ORS v2 Directions API to calculate driving routes between
- * two geographic coordinates.
- *
- * ## API key
- *
- * Uses `NEXT_PUBLIC_ORS_API_KEY` from environment. The `NEXT_PUBLIC_`
- * prefix is intentional — this hook runs in the browser. In production
- * you may want to proxy through a Next.js API route to keep the key
- * server-side.
- *
- * @see https://openrouteservice.org/dev/#/api-docs/v2/directions/{profile}/post
+ * Falls back to public OSRM only if the proxy is unreachable (dev edge case).
  *
  * @module lib/routing/openRouteService
  */
 
-import type { RouteData, OrsDirectionsResponse } from '@/types/routing'
+import type { RouteData } from '@/types/routing'
+import { apiPost } from '@/lib/api/client'
 
-// ---------------------------------------------------------------------------
-// Configuration
-// ---------------------------------------------------------------------------
+export { routeFromJob } from './routeFromJob'
 
-/** Default ORS Directions API endpoint (driving car profile). */
-const DEFAULT_ORS_URL =
-  'https://api.openrouteservice.org/v2/directions/driving-car'
-
-/** Default API key from environment. */
-const DEFAULT_API_KEY = process.env.NEXT_PUBLIC_ORS_API_KEY ?? ''
-
-// ---------------------------------------------------------------------------
-// In-memory cache
-// ---------------------------------------------------------------------------
-
-/**
- * Cache keyed by a stable coordinate fingerprint.
- *
- * Cache entries live for 10 minutes — routes between the same two points
- * don't change frequently, so a longer TTL is acceptable.
- */
-const routeCache = new Map<
-  string,
-  { data: RouteData; expiresAt: number }
->()
-
-const CACHE_TTL_MS = 10 * 60 * 1000 // 10 minutes
+const routeCache = new Map<string, { data: RouteData; expiresAt: number }>()
+const CACHE_TTL_MS = 10 * 60 * 1000
 
 function getCached(key: string): RouteData | null {
   const entry = routeCache.get(key)
@@ -60,11 +29,6 @@ function setCached(key: string, data: RouteData): void {
   routeCache.set(key, { data, expiresAt: Date.now() + CACHE_TTL_MS })
 }
 
-/**
- * Builds a stable cache key from two coordinate pairs.
- * Rounds to 5 decimal places (~1.1 m precision) to avoid cache misses
- * from floating-point jitter.
- */
 function cacheKey(
   lat1: number,
   lng1: number,
@@ -79,26 +43,56 @@ function cacheKey(
   ].join(',')
 }
 
-// ---------------------------------------------------------------------------
-// Public API
-// ---------------------------------------------------------------------------
+async function fetchRouteOsrmBrowser(
+  originLat: number,
+  originLng: number,
+  destLat: number,
+  destLng: number,
+  signal?: AbortSignal,
+): Promise<RouteData> {
+  const url =
+    `https://router.project-osrm.org/route/v1/driving/` +
+    `${originLng},${originLat};${destLng},${destLat}` +
+    `?overview=full&geometries=geojson&steps=true`
+
+  const response = await fetch(url, { signal })
+  if (!response.ok) {
+    throw new Error(`OSRM returned ${response.status}`)
+  }
+  const json = await response.json()
+  const route = json?.routes?.[0]
+  const coordinates = route?.geometry?.coordinates
+  if (!coordinates?.length) throw new Error('OSRM empty route')
+
+  const steps: NonNullable<RouteData['steps']> = []
+  for (const leg of route.legs || []) {
+    for (const step of leg.steps || []) {
+      steps.push({
+        instruction:
+          step.maneuver?.instruction ||
+          [step.maneuver?.type, step.maneuver?.modifier, step.name]
+            .filter(Boolean)
+            .join(' ') ||
+          'Continue',
+        name: step.name || null,
+        distance: Number(step.distance || 0),
+        duration: Number(step.duration || 0),
+      })
+    }
+  }
+
+  return {
+    coordinates,
+    distanceMeters: route.distance,
+    durationSeconds: route.duration,
+    steps: steps.slice(0, 40),
+    via: null,
+  }
+}
 
 /**
- * Fetches a driving route between two geographic points from OpenRouteService.
- *
- * Results are cached in-memory for 10 minutes.
- *
- * @param originLat   - Origin latitude.
- * @param originLng   - Origin longitude.
- * @param destLat     - Destination latitude.
- * @param destLng     - Destination longitude.
- * @param signal      - Optional AbortSignal for request cancellation.
- * @param apiKey      - ORS API key (defaults to `NEXT_PUBLIC_ORS_API_KEY`).
- * @param baseUrl     - ORS Directions endpoint URL.
- *
- * @returns A promise resolving to `RouteData`.
- *
- * @throws {Error} On network failure, non-OK response, or missing API key.
+ * Fetches a real driving path between two points.
+ * Uses backend proxy when available.
  */
 export async function fetchRoute(
   originLat: number,
@@ -106,72 +100,48 @@ export async function fetchRoute(
   destLat: number,
   destLng: number,
   signal?: AbortSignal,
-  apiKey: string = DEFAULT_API_KEY,
-  baseUrl: string = DEFAULT_ORS_URL,
+  _apiKey?: string,
+  _baseUrl?: string,
 ): Promise<RouteData> {
-  // Validate API key
-  if (!apiKey) {
-    throw new Error(
-      'OpenRouteService API key is missing. Set NEXT_PUBLIC_ORS_API_KEY in .env.local.',
-    )
-  }
-
-  // Check cache
   const key = cacheKey(originLat, originLng, destLat, destLng)
   const cached = getCached(key)
   if (cached) return cached
 
-  // ORS expects coordinates as [[lng, lat], [lng, lat]]
-  const body = {
-    coordinates: [
-      [originLng, originLat],
-      [destLng, destLat],
-    ],
-  }
-
-  // Fetch
-  let response: Response
   try {
-    response = await fetch(baseUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: apiKey,
-      },
-      body: JSON.stringify(body),
-      signal,
+    const data = await apiPost('/api/routing/directions', {
+      originLat,
+      originLng,
+      destLat,
+      destLng,
     })
+    if (signal?.aborted) {
+      throw new DOMException('Aborted', 'AbortError')
+    }
+    const route = data?.route as RouteData | undefined
+    if (!route?.coordinates?.length) {
+      throw new Error('Routing proxy returned empty route')
+    }
+    const result: RouteData = {
+      coordinates: route.coordinates,
+      distanceMeters: Number(route.distanceMeters),
+      durationSeconds: Number(route.durationSeconds),
+      steps: Array.isArray(route.steps) ? route.steps : [],
+      via: route.via ?? null,
+    }
+    setCached(key, result)
+    return result
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') throw err
-    throw new Error(`Network error fetching route: ${String(err)}`)
-  }
-
-  if (!response.ok) {
-    const text = await response.text().catch(() => '')
-    throw new Error(
-      `ORS API returned ${response.status}: ${response.statusText}${text ? ` — ${text}` : ''}`,
+    // Dev fallback — still road geometry, never a straight line
+    const result = await fetchRouteOsrmBrowser(
+      originLat,
+      originLng,
+      destLat,
+      destLng,
+      signal,
     )
+    setCached(key, result)
+    return result
   }
-
-  // Parse
-  let json: OrsDirectionsResponse
-  try {
-    json = await response.json()
-  } catch {
-    throw new Error('ORS API returned invalid JSON')
-  }
-
-  const route = json?.routes?.[0]
-  if (!route?.geometry?.coordinates?.length) {
-    throw new Error('ORS API returned an empty route')
-  }
-
-  const result: RouteData = {
-    coordinates: route.geometry.coordinates,
-    distanceMeters: route.summary.distance,
-    durationSeconds: route.summary.duration,
-  }
-
-  setCached(key, result)
-  return result
 }
+

@@ -1,19 +1,12 @@
-import { createClient } from '@/lib/db'
+import { serverApiJson } from '@/lib/server-api'
 import Link from 'next/link'
 import RecentReviewsAnimated from './RecentReviewsAnimated'
 
 export default async function RecentReviews() {
   let reviews = null
   try {
-    const supabase = await createClient()
-    const { data } = await supabase
-      .from('reviews')
-      .select(
-        'id, rating, comment, created_at, carrier_id, carrier_profiles(public_name), jobs(pickup_address, delivery_address, type)',
-      )
-      .order('created_at', { ascending: false })
-      .limit(6)
-    reviews = data
+    const data = await serverApiJson('/api/pages/home')
+    reviews = Array.isArray(data?.recentReviews) ? data.recentReviews : null
   } catch (err) {
     console.error('[RecentReviews]', err?.message || err)
     return null
@@ -21,17 +14,20 @@ export default async function RecentReviews() {
 
   if (!reviews || reviews.length === 0) return null
 
-  const prepared = reviews.map((r) => ({
+  const prepared = reviews.slice(0, 6).map((r) => ({
     id: r.id,
     rating: r.rating,
     comment: r.comment,
     created_at: r.created_at,
     timeAgo: timeAgoLabel(r.created_at),
     carrierId: r.carrier_id,
-    carrierName: r.carrier_profiles?.public_name ?? null,
+    carrierName:
+      r.carrier_profiles?.public_name ?? r.carrier?.public_name ?? null,
     route: r.jobs
       ? { from: r.jobs.pickup_address, to: r.jobs.delivery_address }
-      : null,
+      : r.pickup_address
+        ? { from: r.pickup_address, to: r.delivery_address }
+        : null,
   }))
 
   return (
@@ -60,7 +56,9 @@ export default async function RecentReviews() {
 }
 
 function timeAgoLabel(createdAt) {
-  const days = Math.floor((Date.now() - new Date(createdAt).getTime()) / 86400000)
+  const days = Math.floor(
+    (Date.now() - new Date(createdAt).getTime()) / 86400000,
+  )
   if (days <= 0) return 'Today'
   if (days === 1) return 'Yesterday'
   return `${days} days ago`

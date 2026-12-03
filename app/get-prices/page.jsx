@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation'
-import { createClient } from '@/lib/db'
 import { getAuthUser } from '@/lib/auth'
+import { serverApiJson } from '@/lib/server-api'
 import GetPricesClient from './GetPricesClient'
 
 export const metadata = {
@@ -9,17 +9,14 @@ export const metadata = {
 
 export default async function GetPricesPage() {
   const user = await getAuthUser()
-  const supabase = await createClient()
 
   if (!user) redirect('/login')
 
-  const { data: carrierProfile } = await supabase
-    .from('carrier_profiles')
-    .select('id')
-    .eq('id', user.id)
-    .maybeSingle()
-
-  if (carrierProfile) redirect('/dashboard/carrier')
+  try {
+    const { isCarrier } = await serverApiJson('/api/pages/get-prices-gate')
+    if (isCarrier) redirect('/dashboard/carrier')
+  } catch {
+  }
 
   return <GetPricesClient />
 }

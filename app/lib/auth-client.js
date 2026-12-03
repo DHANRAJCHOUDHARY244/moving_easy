@@ -2,6 +2,21 @@
 
 let refreshPromise = null
 
+const GUEST_PATH_PREFIXES = [
+  '/login',
+  '/register',
+  '/carrier-register',
+  '/forgot-password',
+  '/verify-email',
+  '/set-password',
+]
+
+function isGuestPath(pathname = '') {
+  return GUEST_PATH_PREFIXES.some(
+    (p) => pathname === p || pathname.startsWith(`${p}/`),
+  )
+}
+
 export async function refreshSession() {
   if (!refreshPromise) {
     refreshPromise = fetch('/api/auth/refresh', {
@@ -29,7 +44,11 @@ export async function apiFetch(input, init = {}) {
       res = await fetch(input, opts)
     } catch {
       if (typeof window !== 'undefined') {
-        window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname)}`
+        const path = window.location.pathname || '/'
+        // Never send guests into /login?refresh=1 from here — that caused redirect loops
+        if (!isGuestPath(path)) {
+          window.location.href = `/login?redirect=${encodeURIComponent(path)}`
+        }
       }
       throw new Error('unauthorized')
     }
@@ -39,10 +58,22 @@ export async function apiFetch(input, init = {}) {
 
 export function startSilentRefresh() {
   if (typeof window === 'undefined') return () => {}
+
+  let stopped = false
+  let intervalId = 0
+
+  const stop = () => {
+    stopped = true
+    if (intervalId) window.clearInterval(intervalId)
+    intervalId = 0
+  }
+
   const tick = async () => {
+    if (stopped) return
+    if (isGuestPath(window.location.pathname)) return
+
     try {
       await refreshSession()
-      // Keep Socket.IO bound after access-token rotation
       try {
         const { getSocket } = await import('@/lib/socket-client')
         const sock = getSocket()
@@ -52,12 +83,18 @@ export function startSilentRefresh() {
         /* socket optional */
       }
     } catch {
-      /* ignore — login gate handles hard failure */
+      // No refresh cookie / logged out — stop polling to avoid 401 spam
+      stop()
     }
   }
+
+  // Guests on auth pages: never hit refresh
+  if (isGuestPath(window.location.pathname)) {
+    return () => {}
+  }
+
   tick()
-  // Access JWT is 5 minutes — refresh often so carrier status (cst) stays fresh
-  const id = window.setInterval(tick, 90 * 1000)
+  intervalId = window.setInterval(tick, 90 * 1000)
   const onFocus = () => tick()
   const onVis = () => {
     if (document.visibilityState === 'visible') tick()
@@ -65,7 +102,7 @@ export function startSilentRefresh() {
   window.addEventListener('focus', onFocus)
   document.addEventListener('visibilitychange', onVis)
   return () => {
-    window.clearInterval(id)
+    stop()
     window.removeEventListener('focus', onFocus)
     document.removeEventListener('visibilitychange', onVis)
   }

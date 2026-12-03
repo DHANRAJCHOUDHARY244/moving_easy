@@ -5,6 +5,7 @@ import L from 'leaflet'
 import 'leaflet-draw'
 import 'leaflet/dist/leaflet.css'
 import 'leaflet-draw/dist/leaflet.draw.css'
+import { OSM_TILE_URL, OSM_ATTRIBUTION } from '@/lib/maps/leaflet'
 
 // Fix broken marker icon paths in Leaflet with bundlers
 delete L.Icon.Default.prototype._getIconUrl
@@ -33,9 +34,8 @@ export default function ServiceAreaMap({ initialGeoJSON, onChange }) {
       zoomControl: true,
     })
 
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution:
-        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    L.tileLayer(OSM_TILE_URL, {
+      attribution: OSM_ATTRIBUTION,
       maxZoom: 19,
     }).addTo(map)
 

@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { otpSchema } from '@/lib/validations/auth'
+import { apiPost, ApiError } from '@/lib/api/client'
 
 export default function VerifyEmailPage() {
   return (
@@ -35,29 +36,23 @@ function VerifyEmailForm() {
 
   async function onVerify(data) {
     setBanner('')
-    const res = await fetch('/api/auth/verify-otp', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({
+    let json
+    try {
+      json = await apiPost('/api/auth/verify-otp', {
         email,
         otp: data.otp.trim(),
         purpose: 'VERIFY_OTP',
         bootstrapCarrier: carrier,
-      }),
-    })
-    const json = await res.json().catch(() => ({}))
-    if (!res.ok) {
-      form.setError('root', { message: json.error || 'Invalid code' })
+      })
+    } catch (e) {
+      form.setError('root', {
+        message: e instanceof ApiError ? e.data?.error || e.message : 'Invalid code',
+      })
       return
     }
 
     if (carrier || json.bootstrapCarrier) {
-      // Ensure carrier profile exists (API may have done this)
-      await fetch('/api/carriers/bootstrap', {
-        method: 'POST',
-        credentials: 'include',
-      }).catch(() => {})
+      await apiPost('/api/carriers/bootstrap', {}).catch(() => {})
     }
 
     router.replace(json.home || (carrier ? '/dashboard/carrier/settings' : '/dashboard'))
@@ -69,17 +64,16 @@ function VerifyEmailForm() {
     setResending(true)
     setBanner('')
     form.clearErrors()
-    const res = await fetch('/api/auth/resend-verify', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email }),
-    })
-    const json = await res.json().catch(() => ({}))
-    setResending(false)
-    if (!res.ok) {
-      form.setError('root', { message: json.error || 'Could not resend' })
+    try {
+      await apiPost('/api/auth/resend-verify', { email })
+    } catch (e) {
+      setResending(false)
+      form.setError('root', {
+        message: e instanceof ApiError ? e.data?.error || e.message : 'Could not resend',
+      })
       return
     }
+    setResending(false)
     setBanner(`A new code was sent to ${email}.`)
   }
 

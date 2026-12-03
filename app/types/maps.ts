@@ -92,6 +92,15 @@ export interface Location {
 
   /** Postal code (optional). */
   postcode?: string
+
+  /** Floor / level access note. */
+  floor?: string | null
+
+  /** Loading / unloading access note. */
+  accessNote?: string | null
+
+  /** Extra free-form note shown in marker popup. */
+  note?: string | null
 }
 
 // ---------------------------------------------------------------------------
@@ -147,12 +156,16 @@ export interface LeafletMapProps {
   delivery?: Location | null
 
   /**
-   * Reserved for future route polyline support.
-   * Pass `true` once routing is implemented.
+   * Fetch / show driving route polyline between pickup and delivery.
    *
    * @default false
    */
   showRoute?: boolean
+
+  /**
+   * Persisted route from the job — skips network fetch when present.
+   */
+  initialRoute?: import('./routing').RouteData | null
 
   /**
    * Show the route distance label on the map.

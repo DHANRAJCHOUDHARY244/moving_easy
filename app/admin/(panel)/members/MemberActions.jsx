@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { Shield, UserCog, Ban, CheckCircle2 } from 'lucide-react'
+import { apiPost, ApiError } from '@/lib/api/client'
 
 export default function MemberActions({
   memberId,
@@ -32,23 +33,13 @@ export default function MemberActions({
       if (canManageAdmin && !isSuperadmin) {
         body.is_admin = adminValue
       }
-      const res = await fetch(`/api/admin/members/${memberId}/role`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      })
-      const data = await res.json()
-      if (!res.ok) toast.error(data.error || 'Failed to update role')
-      else {
-        toast.success(
-          roleValue === 'carrier'
-            ? 'Role saved as Carrier'
-            : 'Role saved as Customer',
-        )
-        router.refresh()
-      }
-    } catch {
-      toast.error('Network error')
+      await apiPost(`/api/admin/members/${memberId}/role`, body)
+      toast.success(
+        roleValue === 'carrier' ? 'Role saved as Carrier' : 'Role saved as Customer',
+      )
+      router.refresh()
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.data?.error || e.message : 'Network error')
     }
     setLoading(false)
   }
@@ -56,22 +47,14 @@ export default function MemberActions({
   async function setActive(next) {
     setLoading(true)
     try {
-      const res = await fetch(`/api/admin/members/${memberId}/status`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          is_active: next,
-          reason: next ? undefined : reason,
-        }),
+      await apiPost(`/api/admin/members/${memberId}/status`, {
+        is_active: next,
+        reason: next ? undefined : reason,
       })
-      const data = await res.json()
-      if (!res.ok) toast.error(data.error || 'Failed')
-      else {
-        toast.success(next ? 'User activated' : 'User deactivated')
-        router.refresh()
-      }
-    } catch {
-      toast.error('Network error')
+      toast.success(next ? 'User activated' : 'User deactivated')
+      router.refresh()
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.data?.error || e.message : 'Network error')
     }
     setLoading(false)
   }
@@ -117,7 +100,7 @@ export default function MemberActions({
           <button
             onClick={saveRole}
             disabled={loading || !dirty || isSuperadmin}
-            className="text-sm font-semibold bg-zinc-900 text-white px-4 py-2.5 rounded-lg disabled:opacity-50"
+            className="rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-teal-600/20 hover:bg-teal-500 disabled:opacity-50"
           >
             {loading ? 'Saving…' : 'Save changes'}
           </button>

@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { toast } from 'sonner'
 import { locationSchema } from '../schemas'
+import { apiPatch, ApiError } from '@/lib/api/client'
 
 export default function LocationTab({ carrier }) {
   const {
@@ -26,15 +27,11 @@ export default function LocationTab({ carrier }) {
   const addressType = watch('address_type')
 
   async function onSubmit(data) {
-    const res = await fetch('/api/carriers/settings/location', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    })
-    if (res.ok) toast.success('Location updated')
-    else {
-      const err = await res.json()
-      toast.error(err.error ?? 'Failed to update')
+    try {
+      await apiPatch('/api/carriers/settings/location', data)
+      toast.success('Location updated')
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.data?.error ?? e.message : 'Failed to update')
     }
   }
 

@@ -1,46 +1,29 @@
 import { Suspense } from 'react'
-import { createClient } from '@/lib/db'
 import { getAuthUser } from '@/lib/auth'
+import { serverApiJson } from '@/lib/server-api'
 import { redirect } from 'next/navigation'
 import WalletTopup from './WalletTopupButton'
-import { getCompanySettings } from '@/lib/company-settings'
 import ListPagination from '@/components/ListPagination'
 import { parseListPage } from '@/lib/list-pagination'
 
 export default async function CarrierWalletPage({ searchParams }) {
   const user = await getAuthUser()
-  const supabase = await createClient()
   if (!user) redirect('/login')
 
   const sp = await searchParams
   let { page, pageSize } = parseListPage(sp)
+  const qs = new URLSearchParams({
+    page: String(page),
+    pageSize: String(pageSize),
+  })
 
-  const { data: carrier } = await supabase
-    .from('carrier_profiles')
-    .select('wallet_balance, public_name')
-    .eq('id', user.id)
-    .single()
-
-  const { count } = await supabase
-    .from('wallet_transactions')
-    .select('*', { count: 'exact', head: true })
-    .eq('carrier_id', user.id)
-
-  const total = count ?? 0
-  const totalPages = Math.max(1, Math.ceil(total / pageSize) || 1)
-  if (page > totalPages && total > 0) page = totalPages
-
-  const from = (page - 1) * pageSize
-  const to = from + pageSize - 1
-  const { data: transactions } = await supabase
-    .from('wallet_transactions')
-    .select('*')
-    .eq('carrier_id', user.id)
-    .order('created_at', { ascending: false })
-    .range(from, to)
-
-  const company = await getCompanySettings()
-  const balance = carrier?.wallet_balance ?? 0
+  const data = await serverApiJson(`/api/pages/carrier-wallet?${qs}`)
+  page = data.page ?? page
+  pageSize = data.pageSize ?? pageSize
+  const total = data.total ?? 0
+  const transactions = data.transactions ?? []
+  const company = data.company ?? {}
+  const balance = data.balance ?? data.carrier?.wallet_balance ?? 0
   const minWallet = company.min_wallet_to_quote
   const feePct = Math.round(company.platform_fee_rate * 10000) / 100
 

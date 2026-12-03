@@ -5,7 +5,7 @@ import {
   formatMoney,
   jobTitle,
 } from '@/lib/quotes'
-import JobRouteMap from '@/components/jobs/JobRouteMap'
+import JobRouteWithNav from '@/components/jobs/JobRouteWithNav'
 
 export const JOB_STATUS = {
   open: {
@@ -210,19 +210,8 @@ export function JobRouteHeader({
       </div>
 
       {hasCoords ? (
-        <div className="border-t border-slate-200">
-          <JobRouteMap
-            pickupAddress={job.pickup_address}
-            pickupLat={Number(job.pickup_lat)}
-            pickupLng={Number(job.pickup_lng)}
-            deliveryAddress={job.delivery_address}
-            deliveryLat={Number(job.delivery_lat)}
-            deliveryLng={Number(job.delivery_lng)}
-            showRoute
-            interactive
-            height="240px"
-            className="rounded-none"
-          />
+        <div className="border-t border-slate-200 bg-white p-2">
+          <JobRouteWithNav job={job} height="240px" mapClassName="rounded-xl" />
         </div>
       ) : null}
     </header>

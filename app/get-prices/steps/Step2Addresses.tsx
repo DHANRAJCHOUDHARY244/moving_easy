@@ -45,8 +45,10 @@ export default function Step2Addresses({ wizard }) {
       state: state.pickupState || undefined,
       country: state.pickupCountry || undefined,
       postcode: state.pickupPostcode || undefined,
+      floor: state.pickupFloor || null,
+      accessNote: state.itemLoading || null,
     }
-  }, [state.pickupAddress, state.pickupLat, state.pickupLng, state.pickupCity, state.pickupState, state.pickupCountry, state.pickupPostcode])
+  }, [state.pickupAddress, state.pickupLat, state.pickupLng, state.pickupCity, state.pickupState, state.pickupCountry, state.pickupPostcode, state.pickupFloor, state.itemLoading])
 
   const deliveryLocation: Location | null = useMemo(() => {
     if (state.deliveryLat == null || state.deliveryLng == null) return null
@@ -58,8 +60,10 @@ export default function Step2Addresses({ wizard }) {
       state: state.deliveryState || undefined,
       country: state.deliveryCountry || undefined,
       postcode: state.deliveryPostcode || undefined,
+      floor: state.deliveryFloor || null,
+      accessNote: state.itemUnloading || null,
     }
-  }, [state.deliveryAddress, state.deliveryLat, state.deliveryLng, state.deliveryCity, state.deliveryState, state.deliveryCountry, state.deliveryPostcode])
+  }, [state.deliveryAddress, state.deliveryLat, state.deliveryLng, state.deliveryCity, state.deliveryState, state.deliveryCountry, state.deliveryPostcode, state.deliveryFloor, state.itemUnloading])
 
   // ── Validation: must have selected valid coordinates ────────────────
   const canContinue =
@@ -122,10 +126,17 @@ export default function Step2Addresses({ wizard }) {
         <LeafletMap
           pickup={pickupLocation}
           delivery={deliveryLocation}
-          height="220px"
-          interactive={false}
-          showZoomControl={false}
+          height="240px"
+          interactive
+          showZoomControl
+          showRoute={Boolean(pickupLocation && deliveryLocation)}
+          scrollWheelZoom={false}
         />
+        {pickupLocation && deliveryLocation ? (
+          <p className="text-[11px] text-slate-500">
+            Road route loads after both addresses are set (OpenStreetMap).
+          </p>
+        ) : null}
 
         {/* ── Pickup Address ─────────────────────────────────────── */}
         <AddressAutocomplete

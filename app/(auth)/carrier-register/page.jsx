@@ -7,9 +7,12 @@ import { Eye, EyeOff } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { carrierIdentitySchema } from '@/lib/validations/auth'
+import { useRegisterMutation } from '@/lib/api/hooks'
+import { ApiError } from '@/lib/api/client'
 
 export default function CarrierRegisterPage() {
   const router = useRouter()
+  const registerMutation = useRegisterMutation()
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirm, setShowConfirm] = useState(false)
 
@@ -31,15 +34,12 @@ export default function CarrierRegisterPage() {
   })
 
   async function onSubmit(data) {
-    const res = await fetch('/api/auth/register', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({ ...data, role: 'carrier' }),
-    })
-    const json = await res.json().catch(() => ({}))
-    if (!res.ok) {
-      setError('root', { message: json.error || 'Registration failed' })
+    try {
+      await registerMutation.mutateAsync({ ...data, role: 'carrier' })
+    } catch (e) {
+      setError('root', {
+        message: e instanceof ApiError ? e.data?.error || e.message : 'Registration failed',
+      })
       return
     }
     router.push(

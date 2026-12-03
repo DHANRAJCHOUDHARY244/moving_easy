@@ -93,6 +93,7 @@ const LeafletMap = memo(function LeafletMap(props: LeafletMapProps) {
     showZoomControl = true,
     scrollWheelZoom = true,
     interactive = true,
+    initialRoute = null,
   } = props
 
   const safeCenter = useMemo(() => sanitizeCenter(center), [center])
@@ -122,6 +123,7 @@ const LeafletMap = memo(function LeafletMap(props: LeafletMapProps) {
         showZoomControl={showZoomControl}
         scrollWheelZoom={scrollWheelZoom}
         interactive={interactive}
+        initialRoute={initialRoute}
       />
     </div>
   )

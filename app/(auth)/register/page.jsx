@@ -7,6 +7,8 @@ import { Eye, EyeOff } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { registerSchema } from '../../lib/validations/auth'
+import { useRegisterMutation } from '@/lib/api/hooks'
+import { ApiError } from '@/lib/api/client'
 
 const TIMEZONES = [
   '(GMT+12:00) Auckland, Wellington',
@@ -21,6 +23,7 @@ const TIMEZONES = [
 
 export default function RegisterPage() {
   const router = useRouter()
+  const registerMutation = useRegisterMutation()
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirm, setShowConfirm] = useState(false)
 
@@ -43,16 +46,12 @@ export default function RegisterPage() {
   })
 
   async function onSubmit(data) {
-    const res = await fetch('/api/auth/register', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify(data),
-    })
-    const json = await res.json().catch(() => ({}))
-
-    if (!res.ok) {
-      const msg = json.error || 'Registration failed'
+    let json
+    try {
+      json = await registerMutation.mutateAsync(data)
+    } catch (e) {
+      const msg =
+        e instanceof ApiError ? e.data?.error || e.message : 'Registration failed'
       if (msg.toLowerCase().includes('already exists')) {
         setError('email', { message: 'This email is already registered' })
       } else {

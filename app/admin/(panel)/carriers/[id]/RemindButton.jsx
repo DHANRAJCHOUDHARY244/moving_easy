@@ -3,24 +3,20 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Mail } from 'lucide-react'
+import { apiPost, ApiError } from '@/lib/api/client'
 
 export default function RemindButton({ carrierId }) {
   const [busy, setBusy] = useState(false)
 
   async function send() {
     setBusy(true)
-    const res = await fetch('/api/admin/carriers/remind', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ carrierId }),
-    })
-    const data = await res.json().catch(() => ({}))
-    setBusy(false)
-    if (!res.ok) {
-      toast.error(data.error || 'Could not send the reminder')
-      return
+    try {
+      const data = await apiPost('/api/admin/carriers/remind', { carrierId })
+      toast.success(`Reminder sent to ${data.sentTo}`)
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.data?.error || e.message : 'Could not send the reminder')
     }
-    toast.success(`Reminder sent to ${data.sentTo}`)
+    setBusy(false)
   }
 
   return (

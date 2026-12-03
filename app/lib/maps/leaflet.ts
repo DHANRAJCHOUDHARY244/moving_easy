@@ -15,15 +15,19 @@ import { DEFAULT_CENTER, DEFAULT_ZOOM, isValidLatLng } from '@/types/maps'
 // Tile layer — OpenStreetMap
 // ---------------------------------------------------------------------------
 
-/** OpenStreetMap tile URL template. */
+/**
+ * Street tile URL — override with a CDN (MapTiler / Stadia / self-hosted)
+ * via NEXT_PUBLIC_OSM_TILE_URL for production rate limits.
+ */
 export const OSM_TILE_URL =
+  process.env.NEXT_PUBLIC_OSM_TILE_URL ||
   'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
 
 /**
- * Attribution text required by OpenStreetMap.
- * Must be displayed on every map using OSM tiles.
+ * Attribution — append custom provider credit via NEXT_PUBLIC_OSM_ATTRIBUTION.
  */
 export const OSM_ATTRIBUTION =
+  process.env.NEXT_PUBLIC_OSM_ATTRIBUTION ||
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
 
 // ---------------------------------------------------------------------------

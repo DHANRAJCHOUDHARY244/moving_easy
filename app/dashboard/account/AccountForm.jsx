@@ -8,6 +8,7 @@ import { CheckCircle2, Circle, ChevronRight } from 'lucide-react'
 import ProfileCompletionAvatar from '@/components/ProfileCompletionAvatar'
 import { buildProfileCompletion } from '@/lib/profile-completion'
 import { TIMEZONE_OPTIONS } from '@/dashboard/carrier/settings/schemas'
+import { apiPatch, ApiError } from '@/lib/api/client'
 
 export default function AccountForm({
   user,
@@ -64,26 +65,17 @@ export default function AccountForm({
   async function handleSave() {
     setSaving(true)
     try {
-      const res = await fetch('/api/profile/update', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          first_name: firstName,
-          last_name: lastName,
-          phone,
-          date_of_birth: dateOfBirth,
-          timezone,
-        }),
+      await apiPatch('/api/profile/update', {
+        first_name: firstName,
+        last_name: lastName,
+        phone,
+        date_of_birth: dateOfBirth,
+        timezone,
       })
-      const data = await res.json().catch(() => ({}))
-      if (!res.ok) {
-        toast.error(data.error || 'Failed to save')
-      } else {
-        toast.success('Profile saved')
-        router.refresh()
-      }
-    } catch {
-      toast.error('Network error')
+      toast.success('Profile saved')
+      router.refresh()
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.data?.error || e.message : 'Network error')
     }
     setSaving(false)
   }

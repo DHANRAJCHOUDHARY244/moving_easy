@@ -1,11 +1,13 @@
 import Link from 'next/link'
-import { createClient } from '@/lib/db'
 import { getAuthUser } from '@/lib/auth'
+import { serverApiJson } from '@/lib/server-api'
 import { formatJobMoveWindow } from '@/lib/quotes'
 import ProfileChecklist from '@/components/ProfileChecklist'
-import { loadChecklist } from '@/lib/carrier-profile'
 import ListPagination from '@/components/ListPagination'
 import { parseListPage } from '@/lib/list-pagination'
+import ServiceAreaBadge from '@/components/maps/ServiceAreaBadge'
+import RouteMismatchChip from '@/components/maps/RouteMismatchChip'
+import JobsClusterMap from '@/components/maps/JobsClusterMap'
 
 export default async function CarrierJobsPage({ searchParams }) {
   const user = await getAuthUser()
@@ -19,23 +21,17 @@ export default async function CarrierJobsPage({ searchParams }) {
 
   const sp = await searchParams
   let { page, pageSize } = parseListPage(sp)
-  const supabase = await createClient()
+  const qs = new URLSearchParams({
+    page: String(page),
+    pageSize: String(pageSize),
+  })
+  if (typeof sp?.type === 'string' && sp.type) qs.set('type', sp.type)
 
-  const { data: carrier } = await supabase
-    .from('carrier_profiles')
-    .select(
-      `
-      service_categories,
-      service_cities,
-      application_status
-    `,
-    )
-    .eq('id', user.id)
-    .single()
+  const data = await serverApiJson(`/api/pages/carrier-jobs?${qs}`)
+  const carrier = data.carrier
+  const checklist = data.checklist
 
-  const checklist = await loadChecklist(user.id)
-
-  if (carrier?.application_status !== 'active') {
+  if (!data.active) {
     return (
       <div className="py-10">
         <p className="mb-6 text-center text-gray-500">
@@ -49,31 +45,14 @@ export default async function CarrierJobsPage({ searchParams }) {
     )
   }
 
+  page = data.page ?? page
+  pageSize = data.pageSize ?? pageSize
+  const total = data.total ?? 0
+  const jobs = data.jobs ?? []
+
   const categories = Array.isArray(carrier?.service_categories)
     ? carrier.service_categories.filter(Boolean)
     : []
-
-  function applyFilters(query) {
-    let q = query.in('status', ['open', 'quoted'])
-    if (categories.length > 0) q = q.in('type', categories)
-    return q
-  }
-
-  const { count } = await applyFilters(
-    supabase.from('jobs').select('*', { count: 'exact', head: true }),
-  )
-
-  const total = count ?? 0
-  const totalPages = Math.max(1, Math.ceil(total / pageSize) || 1)
-  if (page > totalPages && total > 0) page = totalPages
-
-  const from = (page - 1) * pageSize
-  const to = from + pageSize - 1
-  const { data: jobs } = await applyFilters(
-    supabase.from('jobs').select('*'),
-  )
-    .order('created_at', { ascending: false })
-    .range(from, to)
 
   function getShortAddress(address) {
     if (!address) return ''
@@ -119,6 +98,13 @@ export default async function CarrierJobsPage({ searchParams }) {
         </div>
       ) : (
         <>
+          <div className="mb-5 overflow-hidden rounded-xl border border-teal-100">
+            <JobsClusterMap
+              jobs={jobs}
+              height="280px"
+              linkPrefix="/dashboard/carrier/jobs"
+            />
+          </div>
           <div className="space-y-4">
             {jobs.map((job) => (
               <Link
@@ -128,9 +114,19 @@ export default async function CarrierJobsPage({ searchParams }) {
               >
                 <div className="flex items-start justify-between gap-4">
                   <div>
-                    <span className="mb-3 inline-block rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold capitalize text-teal-700">
-                      {job.type?.replace('_', ' ')}
-                    </span>
+                    <div className="mb-3 flex flex-wrap items-center gap-1.5">
+                      <span className="inline-block rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold capitalize text-teal-700">
+                        {job.type?.replace('_', ' ')}
+                      </span>
+                      <ServiceAreaBadge
+                        unknown={!job.has_service_area}
+                        inside={!!job.in_service_area}
+                      />
+                      <RouteMismatchChip
+                        routeDistanceM={job.route_distance_m}
+                        haversineKm={job.approx_km}
+                      />
+                    </div>
 
                     <p className="font-medium text-gray-800">
                       Pickup: {getShortAddress(job.pickup_address)}

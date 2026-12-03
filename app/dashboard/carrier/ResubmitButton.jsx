@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
+import { apiPost, ApiError } from '@/lib/api/client'
 
 export default function ResubmitButton() {
   const router = useRouter()
@@ -11,18 +12,11 @@ export default function ResubmitButton() {
   async function resubmit() {
     setLoading(true)
     try {
-      const res = await fetch('/api/carriers/resubmit', {
-        method: 'POST',
-        credentials: 'include',
-      })
-      const data = await res.json()
-      if (!res.ok) toast.error(data.error || 'Could not resubmit')
-      else {
-        toast.success('Resubmitted for approval')
-        router.refresh()
-      }
-    } catch {
-      toast.error('Network error')
+      await apiPost('/api/carriers/resubmit', {})
+      toast.success('Resubmitted for approval')
+      router.refresh()
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.data?.error || e.message : 'Network error')
     }
     setLoading(false)
   }

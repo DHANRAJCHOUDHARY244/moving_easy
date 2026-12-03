@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { toast } from 'sonner'
+import { apiPost, ApiError } from '@/lib/api/client'
 
 export default function WalletTopup() {
   const [amount, setAmount] = useState('')
@@ -26,17 +27,17 @@ export default function WalletTopup() {
       return
     }
     setLoading(true)
-    const res = await fetch('/api/wallet/topup', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ amount: num }),
-    })
-    const data = await res.json()
-    if (data.error) {
-      toast.error(data.error)
+    try {
+      const data = await apiPost('/api/wallet/topup', { amount: num })
+      if (data.error) {
+        toast.error(data.error)
+        setLoading(false)
+      } else if (data.url) {
+        window.location.href = data.url
+      }
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.data?.error || e.message : 'Top-up failed')
       setLoading(false)
-    } else if (data.url) {
-      window.location.href = data.url
     }
   }
 

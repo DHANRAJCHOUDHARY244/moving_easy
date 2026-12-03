@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { XCircle, RotateCcw, Ban, Clock, Loader2 } from 'lucide-react'
+import { apiPost, ApiError } from '@/lib/api/client'
 
 export default function ApprovalButtons({ carrierId, currentStatus }) {
   const [loading, setLoading] = useState(null)
@@ -14,29 +15,19 @@ export default function ApprovalButtons({ carrierId, currentStatus }) {
   const updateStatus = async (status, rejectionReason) => {
     setLoading(status)
     try {
-      const res = await fetch('/api/admin/carriers/update-status', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          carrierId,
-          status,
-          reason: rejectionReason || undefined,
-        }),
+      await apiPost('/api/admin/carriers/update-status', {
+        carrierId,
+        status,
+        reason: rejectionReason || undefined,
       })
-      const data = await res.json()
-      if (!res.ok) {
-        toast.error(data.error || 'Failed to update')
-        setLoading(null)
-        return
-      }
       if (status === 'rejected') toast.success('Carrier rejected')
       else if (status === 'active') toast.success('Carrier approved')
       else if (status === 'pending') toast.success('Carrier set to pending')
       setRejectOpen(false)
       setReason('')
       router.refresh()
-    } catch {
-      toast.error('Network error')
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.data?.error || e.message : 'Network error')
       setLoading(null)
     }
   }
@@ -44,27 +35,19 @@ export default function ApprovalButtons({ carrierId, currentStatus }) {
   const grantAccess = async () => {
     setLoading('grant')
     try {
-      const res = await fetch('/api/admin/carriers/grant-access', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ carrierId }),
-      })
-      const data = await res.json()
-      if (!res.ok) {
-        const missing = Array.isArray(data.missing) ? data.missing.join('; ') : ''
-        toast.error(
-          data.error ||
-            (missing
-              ? `Profile incomplete: ${missing}`
-              : 'Failed to grant access'),
-        )
-        setLoading(null)
-        return
-      }
+      await apiPost('/api/admin/carriers/grant-access', { carrierId })
       toast.success('Access granted — email sent to carrier')
       router.refresh()
-    } catch {
-      toast.error('Network error')
+    } catch (e) {
+      const data = e instanceof ApiError ? e.data : {}
+      const missing = Array.isArray(data.missing) ? data.missing.join('; ') : ''
+      toast.error(
+        e instanceof ApiError
+          ? data.error ||
+              (missing ? `Profile incomplete: ${missing}` : e.message) ||
+              'Failed to grant access'
+          : 'Network error',
+      )
       setLoading(null)
     }
   }
