@@ -65,7 +65,7 @@ export default async function AdminJobsPage({ searchParams }) {
         subtitle="Clustered pickup pins for this page — click a pin to open the job"
         className="mb-5"
       >
-        <JobsClusterMap jobs={jobs} height="340px" />
+        <JobsClusterMapClient jobs={jobs} height="340px" />
       </AdminOpsPanel>
 
       <AdminOpsPanel

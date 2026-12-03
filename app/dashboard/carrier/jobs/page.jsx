@@ -7,7 +7,7 @@ import ListPagination from '@/components/ListPagination'
 import { parseListPage } from '@/lib/list-pagination'
 import ServiceAreaBadge from '@/components/maps/ServiceAreaBadge'
 import RouteMismatchChip from '@/components/maps/RouteMismatchChip'
-import JobsClusterMap from '@/components/maps/JobsClusterMap'
+import JobsClusterMapClient from '@/components/maps/JobsClusterMapClient'
 
 export default async function CarrierJobsPage({ searchParams }) {
   const user = await getAuthUser()
