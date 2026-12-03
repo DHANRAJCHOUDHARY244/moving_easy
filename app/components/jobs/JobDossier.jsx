@@ -130,8 +130,10 @@ export function JobRouteHeader({
   km,
   accentLabel,
   accentValue,
+  mapHeight = '240px',
 }) {
   const status = JOB_STATUS[job.status] || JOB_STATUS.open
+  const redacted = !!job.address_redacted
   const pickupCity = cityOf(job.pickup_address)
   const deliveryCity = cityOf(job.delivery_address)
   const hasCoords = [
@@ -145,21 +147,34 @@ export function JobRouteHeader({
     <header className="mb-5 overflow-hidden rounded-2xl border border-slate-200 bg-white">
       <div className={`h-1 bg-gradient-to-r ${status.bar}`} />
       <div className="bg-gradient-to-br from-teal-50/60 via-white to-slate-50 px-5 py-6 sm:px-7 sm:py-7">
-        <p className="mb-3 text-[11px] font-medium uppercase tracking-wider text-teal-700">
-          Job brief · {jobTitle(job)}
-        </p>
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-teal-700">
+            Job brief · {jobTitle(job)}
+          </p>
+          {redacted ? (
+            <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800">
+              City-level until quote accepted
+            </span>
+          ) : null}
+        </div>
 
         <div className="grid items-start gap-4 lg:grid-cols-[1fr_auto_1fr] lg:items-center lg:gap-6">
           <div>
             <p className="mb-1 text-xs font-medium uppercase tracking-wider text-slate-400">
-              Pickup
+              Host / Pickup
             </p>
             <h1 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
               {pickupCity}
             </h1>
-            <p className="mt-2 max-w-md text-sm leading-relaxed text-slate-500">
-              {job.pickup_address}
-            </p>
+            {!redacted ? (
+              <p className="mt-2 max-w-md text-sm leading-relaxed text-slate-500">
+                {job.pickup_address}
+              </p>
+            ) : (
+              <p className="mt-2 text-sm text-slate-400">
+                Exact street hidden until your quote is accepted
+              </p>
+            )}
           </div>
 
           <div className="hidden flex-col items-center gap-1.5 text-teal-600 lg:flex">
@@ -172,20 +187,26 @@ export function JobRouteHeader({
           </div>
           <div className="flex items-center gap-2 text-sm font-medium text-teal-700 lg:hidden">
             <ArrowRight size={15} />
-            to delivery
+            to destination
             {km != null && <span className="text-slate-400">· ~{km} km</span>}
           </div>
 
           <div className="lg:text-right">
             <p className="mb-1 text-xs font-medium uppercase tracking-wider text-slate-400">
-              Delivery
+              Destination
             </p>
             <h2 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
               {deliveryCity}
             </h2>
-            <p className="mt-2 max-w-md text-sm leading-relaxed text-slate-500 lg:ml-auto">
-              {job.delivery_address}
-            </p>
+            {!redacted ? (
+              <p className="mt-2 max-w-md text-sm leading-relaxed text-slate-500 lg:ml-auto">
+                {job.delivery_address}
+              </p>
+            ) : (
+              <p className="mt-2 text-sm text-slate-400 lg:ml-auto">
+                Exact street hidden until your quote is accepted
+              </p>
+            )}
           </div>
         </div>
 
@@ -210,10 +231,23 @@ export function JobRouteHeader({
       </div>
 
       {hasCoords ? (
-        <div className="border-t border-slate-200 bg-white p-2">
-          <JobRouteWithNav job={job} height="240px" mapClassName="rounded-xl" />
+        <div className="relative border-t border-slate-200 bg-slate-950/95 p-0">
+          {redacted ? (
+            <div className="pointer-events-none absolute left-3 top-3 z-[500] rounded-full border border-white/20 bg-slate-900/75 px-3 py-1 text-[10px] font-semibold uppercase tracking-wide text-amber-100 backdrop-blur-sm">
+              Route · city-level pins
+            </div>
+          ) : null}
+          <JobRouteWithNav
+            job={job}
+            height={mapHeight}
+            mapClassName="rounded-none"
+          />
         </div>
-      ) : null}
+      ) : (
+        <div className="border-t border-slate-200 bg-slate-50 px-5 py-8 text-center text-sm text-slate-500">
+          Map unavailable — coordinates missing for this job
+        </div>
+      )}
     </header>
   )
 }

@@ -1,85 +1,78 @@
 /**
- * `<RoutePolyline />` — Renders a driving route polyline on a Leaflet map.
- *
- * Must be rendered as a child of `<MapContainer />` (from react-leaflet).
- *
- * ## Customisation
- *
- * All visual properties are exposed as props with sensible defaults.
- * Colours, weight, and opacity can be changed without touching this file.
- *
- * @module components/maps/RoutePolyline
+ * `<RoutePolyline />` — Driving route with a short draw-in animation.
  */
 
 'use client'
 
-import { memo, useMemo } from 'react'
+import { memo, useEffect, useMemo, useState } from 'react'
 import { Polyline } from 'react-leaflet'
 import type { RouteData } from '@/types/routing'
 
-// ---------------------------------------------------------------------------
-// Props
-// ---------------------------------------------------------------------------
-
 interface RoutePolylineProps {
-  /** Route data (coordinates, distance, duration). */
   route: RouteData
-
-  /**
-   * Polyline colour. Accepts any valid CSS colour.
-   *
-   * @default '#2563eb' (blue-600)
-   */
   routeColor?: string
-
-  /**
-   * Polyline stroke weight in pixels.
-   *
-   * @default 5
-   */
   routeWeight?: number
-
-  /**
-   * Polyline opacity.
-   *
-   * @default 0.8
-   */
   routeOpacity?: number
 }
 
-// ---------------------------------------------------------------------------
-// Component
-// ---------------------------------------------------------------------------
-
-/**
- * Renders a Leaflet `<Polyline>` for a driving route.
- *
- * Coordinates are transformed from `[lng, lat]` (GeoJSON) to `[lat, lng]`
- * (Leaflet) via `useMemo` to avoid recalculating on every render.
- */
 const RoutePolyline = memo(function RoutePolyline({
   route,
-  routeColor = '#2563eb',
+  routeColor = '#0f766e',
   routeWeight = 5,
-  routeOpacity = 0.8,
+  routeOpacity = 0.88,
 }: RoutePolylineProps) {
-  // Transform [lng, lat] → [lat, lng] for Leaflet
   const leafletCoords: [number, number][] = useMemo(
     () => route.coordinates.map(([lng, lat]) => [lat, lng]),
     [route.coordinates],
   )
 
+  const [visibleCount, setVisibleCount] = useState(
+    Math.min(2, leafletCoords.length),
+  )
+
+  useEffect(() => {
+    setVisibleCount(Math.min(2, leafletCoords.length))
+    if (leafletCoords.length <= 2) return
+    const total = leafletCoords.length
+    const steps = Math.min(36, total)
+    let step = 0
+    const id = window.setInterval(() => {
+      step += 1
+      const next = Math.max(
+        2,
+        Math.round((step / steps) * total),
+      )
+      setVisibleCount(next)
+      if (step >= steps) window.clearInterval(id)
+    }, 28)
+    return () => window.clearInterval(id)
+  }, [leafletCoords])
+
+  const drawn = leafletCoords.slice(0, visibleCount)
+
   return (
-    <Polyline
-      positions={leafletCoords}
-      pathOptions={{
-        color: routeColor,
-        weight: routeWeight,
-        opacity: routeOpacity,
-        lineCap: 'round',
-        lineJoin: 'round',
-      }}
-    />
+    <>
+      <Polyline
+        positions={leafletCoords}
+        pathOptions={{
+          color: routeColor,
+          weight: routeWeight + 6,
+          opacity: 0.12,
+          lineCap: 'round',
+          lineJoin: 'round',
+        }}
+      />
+      <Polyline
+        positions={drawn}
+        pathOptions={{
+          color: routeColor,
+          weight: routeWeight,
+          opacity: routeOpacity,
+          lineCap: 'round',
+          lineJoin: 'round',
+        }}
+      />
+    </>
   )
 })
 

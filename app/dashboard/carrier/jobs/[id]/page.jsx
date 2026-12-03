@@ -176,6 +176,7 @@ export default async function CarrierJobDetailPage({ params }) {
         }
         accentLabel={liveQuote ? 'Your bid' : null}
         accentValue={liveQuote ? Number(liveQuote.price) : null}
+        mapHeight="360px"
       />
 
       <div className="mb-3 flex flex-wrap gap-2">
@@ -211,12 +212,14 @@ export default async function CarrierJobDetailPage({ params }) {
           icon={MapPin}
           label="Access"
           value={
-            [
-              job.pickup_floor && `Pick-up: ${job.pickup_floor}`,
-              job.delivery_floor && `Drop-off: ${job.delivery_floor}`,
-            ]
-              .filter(Boolean)
-              .join(' · ') || 'Not specified'
+            job.address_redacted
+              ? 'Hidden until quote accepted'
+              : [
+                  job.pickup_floor && `Pick-up: ${job.pickup_floor}`,
+                  job.delivery_floor && `Drop-off: ${job.delivery_floor}`,
+                ]
+                  .filter(Boolean)
+                  .join(' · ') || 'Not specified'
           }
         />
       </div>
@@ -319,12 +322,14 @@ export default async function CarrierJobDetailPage({ params }) {
             </Section>
           )}
 
-          {['open', 'quoted'].includes(job.status) && (
+          {(job.address_redacted ||
+            ['open', 'quoted'].includes(job.status)) && (
             <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
               <Shield size={16} className="mt-0.5 shrink-0 text-amber-700" />
               <p>
-                Customer contact details stay private until your quote is
-                accepted.
+                Full street addresses and customer contact stay private until
+                your quote is accepted. The map shows the route using city-level
+                locations only.
               </p>
             </div>
           )}

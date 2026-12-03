@@ -44,11 +44,15 @@ export default function JobsClusterMap({
           lat: Number(j.pickup_lat),
           lng: Number(j.pickup_lng),
           href: `${linkPrefix}/${j.id}`,
-          popupHtml: `<strong class="capitalize">${String(j.type || 'Job').replace(/_/g, ' ')}</strong><br/><span>${
+          popupHtml: `<strong class="capitalize">${String(j.type || 'Job').replace(/_/g, ' ')}</strong><br/><span>Host: ${
             j.pickup_address || 'Pickup'
-          }</span><br/><span style="color:#64748b">${
+          }</span><br/><span style="color:#64748b">Destination: ${
             j.delivery_address || 'Delivery'
-          }</span>`,
+          }</span>${
+            j.address_redacted
+              ? '<br/><span style="color:#b45309;font-size:11px">City-level until quote accepted</span>'
+              : ''
+          }`,
         })),
     [jobs, linkPrefix],
   )

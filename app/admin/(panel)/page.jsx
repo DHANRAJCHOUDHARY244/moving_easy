@@ -8,6 +8,7 @@ import {
   AdminOpsShell,
 } from './_ui/AdminOpsChrome'
 import LiveAdminsStrip from '@/components/support/LiveAdminsStrip'
+import LiveOnlineUsers from '@/components/admin/LiveOnlineUsers'
 
 export default async function AdminOverview() {
   const data = await serverApiJson('/api/pages/admin-overview')
@@ -87,8 +88,9 @@ export default async function AdminOverview() {
         ]}
       />
 
-      <div className="mb-5">
+      <div className="mb-5 grid gap-4 lg:grid-cols-2">
         <LiveAdminsStrip title="Admins online right now" />
+        <LiveOnlineUsers title="Everyone online" />
       </div>
 
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
