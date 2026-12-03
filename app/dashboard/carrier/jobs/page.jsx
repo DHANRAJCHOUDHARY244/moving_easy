@@ -99,7 +99,7 @@ export default async function CarrierJobsPage({ searchParams }) {
       ) : (
         <>
           <div className="mb-5 overflow-hidden rounded-xl border border-teal-100">
-            <JobsClusterMap
+            <JobsClusterMapClient
               jobs={jobs}
               height="280px"
               linkPrefix="/dashboard/carrier/jobs"
