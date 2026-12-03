@@ -22,7 +22,7 @@ export default function JobBids({
         <div className="mb-3 flex items-baseline justify-between">
           <h2 className="text-lg font-bold text-gray-900">{title}</h2>
           <p className="text-xs text-gray-400">
-            {bids.length} bid{bids.length === 1 ? '' : 's'} · cheapest first
+            {bids.length} bid{bids.length === 1 ? '' : 's'}
           </p>
         </div>
       ) : null}
@@ -77,9 +77,15 @@ export default function JobBids({
                       {bid.messages}
                     </span>
                   )}
-                  <span className="font-semibold text-gray-900 tabular-nums">
-                    {formatMoney(bid.price)}
-                  </span>
+                  {bid.isMine && bid.price != null ? (
+                    <span className="font-semibold text-gray-900 tabular-nums">
+                      {formatMoney(bid.price)}
+                    </span>
+                  ) : (
+                    <span className="text-xs font-medium text-gray-400">
+                      Hidden
+                    </span>
+                  )}
                   {bid.isMine && (
                     <ChevronDown
                       size={16}

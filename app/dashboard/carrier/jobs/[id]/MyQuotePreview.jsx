@@ -29,6 +29,7 @@ export default function MyQuotePreview({
   jobsCompleted,
   insurance,
   lowestOther,
+  otherBidCount = 0,
   canAmend,
 }) {
   const photos = carrier?.photos ?? []
@@ -237,9 +238,10 @@ export default function MyQuotePreview({
               )}
             </div>
 
-            {canAmend && lowestOther != null && Number(quote.price) > lowestOther && (
-              <p className="mt-3 text-xs text-red-600">
-                {formatMoney(Number(quote.price) - lowestOther)} above the lowest bid.
+            {canAmend && otherBidCount > 0 && (
+              <p className="mt-3 text-xs text-slate-500">
+                {otherBidCount} other bid{otherBidCount === 1 ? '' : 's'} on
+                this job — amounts stay private.
               </p>
             )}
           </div>

@@ -251,22 +251,7 @@ function PriceModal({ quote, lowestOther, onClose }) {
           />
         </span>
       </label>
-      {lowestOther != null && (
-        <div className="mt-3 flex items-center justify-between text-xs text-gray-500">
-          <span>
-            Lowest competing bid:{' '}
-            <span className="font-semibold text-gray-800">{formatMoney(lowestOther)}</span>
-          </span>
-          {Number(price) !== lowestOther && (
-            <button
-              onClick={() => setPrice(String(lowestOther))}
-              className="font-semibold text-teal-700 hover:underline"
-            >
-              Use this price
-            </button>
-          )}
-        </div>
-      )}
+      {/* Competitor bid amounts are private — no lowest-price preview */}
     </Modal>
   )
 }

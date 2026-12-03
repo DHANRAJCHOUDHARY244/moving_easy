@@ -8,7 +8,6 @@ import { ArrowDown, ArrowUp, ArrowUpDown, Search, Zap } from 'lucide-react'
 import {
   formatMoney,
   jobTitle,
-  leadStatus,
   relativeTime,
   shortAddress,
   shortJobRef,
@@ -48,10 +47,7 @@ const SORTERS = {
   job: (r) => jobTitle({ type: r.job.type }),
   price: (r) => r.price,
   bids: (r) => r.bidCount,
-  position: (r) => {
-    const s = leadStatus(r.price, r.competitorPrices)
-    return s.kind === 'losing' ? s.diff : s.kind === 'tie' ? 0 : -1 - s.diff
-  },
+  position: (r) => Number(r.otherBidCount ?? 0),
   messages: (r) => r.messages.mine,
   route: (r) => r.job.distance ?? -1,
   quoted: (r) => new Date(r.quotedAt).getTime(),
@@ -431,17 +427,23 @@ function QuoteRow({ row: r }) {
 function PositionCell({ row }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
-  const status = leadStatus(row.price, row.competitorPrices)
   const canAct = row.bucket === 'active'
+  const others = Number(row.otherBidCount ?? 0)
 
   async function matchLowest() {
     setBusy(true)
     try {
-      const data = await apiPatch(`/api/quotes/${row.id}`, { action: 'match_lowest' })
-      toast.success(`Price matched at ${formatMoney(data.quote?.price ?? data.price)}`)
+      const data = await apiPatch(`/api/quotes/${row.id}`, {
+        action: 'match_lowest',
+      })
+      toast.success(
+        `Price matched at ${formatMoney(data.quote?.price ?? data.price)}`,
+      )
     } catch (e) {
       toast.error(
-        e instanceof ApiError ? e.data?.error || e.message : 'Could not update your price',
+        e instanceof ApiError
+          ? e.data?.error || e.message
+          : 'Could not update your price',
       )
       setBusy(false)
       return
@@ -454,38 +456,24 @@ function PositionCell({ row }) {
     return <span className="text-xs text-gray-400">—</span>
   }
 
-  const dot = {
-    leading: 'bg-teal-500',
-    only: 'bg-teal-500',
-    tie: 'bg-gray-500',
-    losing: 'bg-red-500',
-  }[status.kind]
-
   return (
     <div className="flex flex-col items-start gap-1">
       <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-gray-800">
-        <span className={`h-2 w-2 rounded-full ${dot}`} />
-        {status.kind === 'leading' && (
-          <>
-            Leading <span className="text-xs text-teal-700">by {formatMoney(status.diff)}</span>
-          </>
-        )}
-        {status.kind === 'only' && 'Only bid'}
-        {status.kind === 'tie' && 'Tied lowest'}
-        {status.kind === 'losing' && (
-          <>
-            Behind <span className="text-xs font-semibold text-red-600">+{formatMoney(status.diff)}</span>
-          </>
-        )}
+        <span
+          className={`h-2 w-2 rounded-full ${others ? 'bg-amber-500' : 'bg-teal-500'}`}
+        />
+        {others === 0
+          ? 'Only bid'
+          : `${others} other bid${others === 1 ? '' : 's'}`}
       </span>
-      {status.kind === 'losing' && (
+      {others > 0 && (
         <button
           onClick={matchLowest}
           disabled={busy}
           className="inline-flex items-center gap-1 rounded-md bg-teal-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
         >
           <Zap size={11} />
-          {busy ? 'Matching…' : `Match ${formatMoney(status.target)}`}
+          {busy ? 'Matching…' : 'Match lowest'}
         </button>
       )}
     </div>

@@ -17,17 +17,15 @@ function socketUrl() {
 
   if (typeof window !== 'undefined') {
     const host = window.location.hostname
-    // Live site must talk to the VPS — never same-origin on Vercel
     if (host === 'movingeasy.co.nz' || host === 'www.movingeasy.co.nz') {
       return PROD_SOCKET_URL
     }
   }
 
-  // Local: same origin (custom server.js proxies /socket.io)
   return undefined
 }
 
-async function fetchSocketToken() {
+export async function fetchSocketToken() {
   try {
     const res = await fetch('/api/auth/socket-token', {
       credentials: 'include',
@@ -71,6 +69,20 @@ export async function connectSocket() {
   }
 
   return socket
+}
+
+/** Refresh auth on an existing connection with a fresh access token. */
+export async function rebindSocketAuth() {
+  const sock = socket || (await connectSocket())
+  if (!sock) return null
+  const token = await fetchSocketToken()
+  if (token) sock.auth = { token }
+  if (!sock.connected) {
+    sock.connect()
+  } else {
+    sock.emit('auth:rebind', token ? { token } : {})
+  }
+  return sock
 }
 
 export function disconnectSocket() {

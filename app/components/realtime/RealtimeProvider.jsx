@@ -13,7 +13,11 @@ import { useRouter } from 'next/navigation'
 import { useQueryClient } from '@tanstack/react-query'
 import { apiPost } from '@/lib/api/client'
 import { toast } from 'sonner'
-import { connectSocket, disconnectSocket, getSocket } from '@/lib/socket-client'
+import {
+  connectSocket,
+  disconnectSocket,
+  rebindSocketAuth,
+} from '@/lib/socket-client'
 import { playNotificationSound } from '@/lib/notification-sound'
 import { refreshSession } from '@/lib/auth-client'
 
@@ -81,9 +85,7 @@ export default function RealtimeProvider({ enabled = false, children }) {
       if (String(err?.message || '').includes('unauthorized')) {
         try {
           await refreshSession()
-          const next = await connectSocket()
-          next?.emit('auth:rebind')
-          next?.connect()
+          await rebindSocketAuth()
         } catch {
           // stay disconnected until next navigation/login
         }
@@ -135,12 +137,7 @@ export default function RealtimeProvider({ enabled = false, children }) {
 
     // Re-auth after tab focus / silent refresh cycle
     const onVisible = () => {
-      void (async () => {
-        const sock = (await connectSocket()) || getSocket()
-        if (!sock) return
-        if (!sock.connected) sock.connect()
-        else sock.emit('auth:rebind')
-      })()
+      void rebindSocketAuth()
     }
     const onVisChange = () => {
       if (document.visibilityState === 'visible') onVisible()
