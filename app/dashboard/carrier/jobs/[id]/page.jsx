@@ -12,6 +12,7 @@ import QuoteForm from './QuoteForm'
 import ChatPanel from '@/components/ChatPanel'
 import BookingActions from '@/components/BookingActions'
 import BookingLocation from '@/components/BookingLocation'
+import JobLiveRefresh from './JobLiveRefresh'
 import BookingTimeline from '@/components/BookingTimeline'
 import ProfileChecklist from '@/components/ProfileChecklist'
 import JobBids from './JobBids'
@@ -244,6 +245,8 @@ export default async function CarrierJobDetailPage({ params }) {
 
   return (
     <div>
+      <JobLiveRefresh jobId={job.id || id} />
+
       <JobBackBar
         href="/dashboard/carrier/jobs"
         label="Available jobs"

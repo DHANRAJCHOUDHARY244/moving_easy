@@ -32,6 +32,7 @@ export function useRealtime() {
       connected: false,
       lastEventAt: null,
       onNotification: () => () => {},
+      scheduleRefresh: null,
     }
   }
   return ctx

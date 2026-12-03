@@ -77,13 +77,13 @@ export default function JobBids({
                       {bid.messages}
                     </span>
                   )}
-                  {bid.price != null ? (
+                  {Number.isFinite(Number(bid.price)) ? (
                     <span
                       className={`font-semibold tabular-nums ${
                         bid.isMine ? 'text-teal-800' : 'text-gray-900'
                       }`}
                     >
-                      {formatMoney(bid.price)}
+                      {formatMoney(Number(bid.price))}
                     </span>
                   ) : (
                     <span className="text-xs font-medium text-gray-400">—</span>
