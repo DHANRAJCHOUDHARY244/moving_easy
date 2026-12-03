@@ -251,7 +251,14 @@ function PriceModal({ quote, lowestOther, onClose }) {
           />
         </span>
       </label>
-      {/* Competitor bid amounts are private — no lowest-price preview */}
+      {lowestOther != null && Number.isFinite(Number(lowestOther)) ? (
+        <p className="mt-3 text-xs text-slate-500">
+          Lowest competing bid on this job:{' '}
+          <span className="font-semibold text-slate-800">
+            ${Number(lowestOther).toFixed(2)}
+          </span>
+        </p>
+      ) : null}
     </Modal>
   )
 }
