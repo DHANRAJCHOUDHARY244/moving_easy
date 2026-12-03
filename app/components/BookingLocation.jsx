@@ -97,7 +97,7 @@ function CarrierLocation({ endpoint }) {
   return (
     <section className="mt-4 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-700">
       <h3 className="font-semibold text-slate-900">Share live location</h3>
-      <p className="mt-1">Share your position with this booking?s customer. Keep this page open and stop sharing when you?re done.</p>
+      <p className="mt-1">Share your position with this booking?s customer. When arrival estimates are enabled, rounded coordinates are sent to the routing service. Keep this page open and stop sharing when you?re done.</p>
       <button type="button" disabled={busy} className="mt-3 rounded-lg bg-teal-800 px-3 py-2 font-semibold text-white disabled:opacity-50"
         onClick={() => sharing ? stop(operation.current) : start()}>
         {busy ? 'Please wait?' : sharing ? 'Stop sharing' : 'Start sharing'}
@@ -109,6 +109,7 @@ function CarrierLocation({ endpoint }) {
 
 function CustomerLocation({ endpoint }) {
   const [location, setLocation] = useState(null)
+  const [eta, setEta] = useState(null)
   const [message, setMessage] = useState('Checking for a location update?')
 
   useEffect(() => {
@@ -116,16 +117,18 @@ function CustomerLocation({ endpoint }) {
     let timer
     async function refresh() {
       try {
-        const { location: latest } = await apiGet(endpoint)
+        const { location: latest, eta: estimate } = await apiGet(endpoint)
         if (cancelled) return
         setLocation(latest ? {
           ...latest,
           stale: Date.now() - Date.parse(latest.updatedAt) > FRESH_FOR_MS,
         } : null)
+        setEta(estimate?.latestAt > Date.now() ? estimate : null)
         setMessage('')
       } catch (error) {
         if (cancelled) return
         setLocation(null)
+        setEta(null)
         if (error.status === 404) {
           setMessage('Location sharing is unavailable for this booking.')
           return
@@ -156,6 +159,22 @@ function CustomerLocation({ endpoint }) {
             + ' ? accuracy about ' + Math.round(location.accuracy) + ' m'
           : 'The carrier is not sharing a location right now.')}
       </p>
+      {eta && !stale && (
+        <div className="mt-3 rounded-lg bg-teal-50 p-3 text-teal-950">
+          <p className="font-semibold">
+            Estimated {eta.stop === 'pickup' ? 'pickup' : 'delivery'} arrival
+          </p>
+          <p>{[eta.earliestAt, eta.latestAt].map(time => new Date(time).toLocaleTimeString(
+            'en-NZ', { hour: 'numeric', minute: '2-digit', timeZone: 'Pacific/Auckland' },
+          )).join(' ? ')} NZ time</p>
+          <p className="mt-1 text-xs">Road estimate. Traffic and loading may change the arrival time.</p>
+          {eta.delayMinutes > 0 && (
+            <p role="status" className="mt-2 font-semibold text-amber-900">
+              Arrival is estimated to be about {eta.delayMinutes} minutes later than the first estimate for this leg.
+            </p>
+          )}
+        </div>
+      )}
       {mapUrl && (
         <a className="mt-2 inline-block font-semibold text-teal-800 underline" href={mapUrl}
           target="_blank" rel="noopener noreferrer">
