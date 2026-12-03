@@ -11,6 +11,8 @@ import { serverApiJson } from '@/lib/server-api'
 import QuoteForm from './QuoteForm'
 import ChatPanel from '@/components/ChatPanel'
 import BookingActions from '@/components/BookingActions'
+import BookingLocation from '@/components/BookingLocation'
+import BookingTimeline from '@/components/BookingTimeline'
 import ProfileChecklist from '@/components/ProfileChecklist'
 import JobBids from './JobBids'
 import MyQuotePreview from './MyQuotePreview'
@@ -46,6 +48,8 @@ function BookingCard({ booking }) {
           asked for a review.
         </p>
         <BookingActions bookingId={booking.id} role="carrier" />
+        <BookingTimeline booking={booking} carrier />
+        <BookingLocation bookingId={booking.id} role="carrier" />
       </div>
     )
   }

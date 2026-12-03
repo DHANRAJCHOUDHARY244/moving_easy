@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import AcceptQuoteButton from './AcceptQuoteButton'
+import QuoteComparison from './QuoteComparison'
 import ChatPanel from '@/components/ChatPanel'
 import {
   effectivePaymentTerms,
@@ -29,6 +30,10 @@ export default function QuotesSection({
   }
 
   return (
+    <>
+      {['open', 'quoted'].includes(job.status) && (
+        <QuoteComparison key={job.id} quotes={quotes} jobId={job.id} />
+      )}
     <PaginatedItems items={quotes} resetKey={job?.id || 'quotes'}>
       {(pageQuotes) => (
     <div className="-mx-1 divide-y divide-slate-100 sm:-mx-0">
@@ -384,5 +389,6 @@ export default function QuotesSection({
     </div>
       )}
     </PaginatedItems>
+    </>
   )
 }

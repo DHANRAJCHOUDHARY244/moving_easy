@@ -14,6 +14,8 @@ import ReviewForm from '@/components/ReviewForm'
 import QuotesSection from './QuotesSection'
 import CancelJobButton from './CancelJobButton'
 import BookingActions from '@/components/BookingActions'
+import BookingLocation from '@/components/BookingLocation'
+import BookingTimeline from '@/components/BookingTimeline'
 import ChatPanel from '@/components/ChatPanel'
 import {
   JobBackBar,
@@ -193,6 +195,8 @@ export default async function CustomerJobDetailPage({ params }) {
               Once the move is done, mark it complete to leave a review.
             </p>
             <BookingActions bookingId={booking.id} role="customer" />
+            <BookingTimeline booking={booking} />
+            {booking.status === 'confirmed' && <BookingLocation bookingId={booking.id} role="customer" />}
           </div>
         </div>
       )}
