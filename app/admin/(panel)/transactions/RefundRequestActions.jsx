@@ -26,6 +26,7 @@ export default function RefundRequestActions({ requestId }) {
           ? e.data?.error?.message || e.data?.error || e.message
           : 'Network error',
       )
+    } finally {
       setLoading(null)
     }
   }
@@ -50,6 +51,7 @@ export default function RefundRequestActions({ requestId }) {
           ? e.data?.error?.message || e.data?.error || e.message
           : 'Network error',
       )
+    } finally {
       setLoading(null)
     }
   }

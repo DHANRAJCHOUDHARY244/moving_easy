@@ -70,7 +70,12 @@ export default function BookingTimeline({ booking, role = 'customer' }) {
       )
       router.refresh()
     } catch (err) {
-      setError(err.message || 'Could not update progress')
+      const msg =
+        err?.data?.error?.message ||
+        (typeof err?.data?.error === 'string' ? err.data.error : null) ||
+        err?.message ||
+        'Could not update progress'
+      setError(msg)
       if (err.status === 409) router.refresh()
     } finally {
       setPending(false)
