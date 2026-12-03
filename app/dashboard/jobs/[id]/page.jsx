@@ -202,13 +202,16 @@ export default async function CustomerJobDetailPage({ params }) {
             </div>
           )}
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-5">
-            <p className="text-base font-semibold text-slate-900">
-              Track your move
+          <div className="rounded-2xl border border-sky-200 bg-gradient-to-br from-sky-50 via-white to-white p-5">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-sky-700">
+              For you as the customer
+            </p>
+            <p className="mt-1 text-base font-semibold text-slate-900">
+              Follow the move — no actions required here
             </p>
             <p className="mt-1 text-sm text-slate-500">
-              Watch the mover&apos;s progress. When everything is delivered, mark
-              the job complete so you can leave a review.
+              Your mover updates progress and shares GPS. You can cancel below
+              if plans change; reviews unlock after they mark the job complete.
             </p>
             <BookingTimeline booking={booking} role="customer" />
             <BookingLocation
@@ -223,13 +226,9 @@ export default async function CustomerJobDetailPage({ params }) {
                 deliveryLng: Number(job?.delivery_lng),
               }}
             />
-            <div className="mt-4 border-t border-slate-100 pt-4">
-              <p className="mb-2 text-sm font-medium text-slate-800">
-                Finished the move?
-              </p>
-              <p className="mb-3 text-xs text-slate-500">
-                Confirm completion after delivery. You&apos;ll unlock the review
-                form next.
+            <div className="mt-4 border-t border-sky-100 pt-4">
+              <p className="mb-2 text-xs font-medium text-slate-500">
+                Need to cancel this booking?
               </p>
               <BookingActions bookingId={booking.id} role="customer" />
             </div>

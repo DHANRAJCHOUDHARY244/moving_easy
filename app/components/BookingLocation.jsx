@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { apiDelete, apiGet, apiPatch, apiPost } from '@/lib/api/client'
 import { LeafletMap } from '@/components/maps'
 import { formatDistance, formatDuration } from '@/types/routing'
@@ -13,30 +13,29 @@ function storageKey(endpoint) {
   return `me:live-location:${endpoint}`
 }
 
-/** Map browser GeolocationPositionError to a clear carrier-facing message. */
-function geoErrorMessage(error) {
-  const code = error?.code
-  // 1 PERMISSION_DENIED, 2 POSITION_UNAVAILABLE, 3 TIMEOUT
-  if (
-    code === 1 ||
-    /denied|permission/i.test(String(error?.message || ''))
-  ) {
-    return 'Location permission is blocked. In your browser site settings, allow Location for this site, then tap Start sharing again.'
-  }
-  if (code === 2) {
-    return 'Could not get a GPS fix. Move somewhere with a clearer signal and try again.'
-  }
-  if (code === 3) {
-    return 'Location request timed out. Check GPS is on and try again.'
-  }
-  return error?.message || 'Could not share your location.'
+function isLocationBlockedByPage() {
+  const policy = document.permissionsPolicy ?? document.featurePolicy
+  return policy?.allowsFeature?.('geolocation') === false
 }
 
 function isPermissionDenied(error) {
-  return (
-    error?.code === 1 ||
-    /denied|permission/i.test(String(error?.message || ''))
-  )
+  return error?.code === 1
+}
+
+function geoErrorMessage(error) {
+  if (isPermissionDenied(error)) {
+    if (isLocationBlockedByPage()) {
+      return 'This page blocks location access. Open MovingEasy directly in your browser and try again.'
+    }
+    return 'Location access was denied. Allow Location for MovingEasy in your browser site settings and check that your device allows the browser to use location. Then try again.'
+  }
+  if (error?.code === 2) {
+    return 'Could not get a GPS fix. Move somewhere with a clearer signal and try again.'
+  }
+  if (error?.code === 3) {
+    return 'Location request timed out. Check GPS is on and try again.'
+  }
+  return error?.message || 'Could not share your location.'
 }
 
 function formatMeters(m) {
@@ -58,6 +57,7 @@ function LiveTrackingMap({
   leg,
   stale,
   carrierLabel,
+  tone = 'customer',
 }) {
   const markers = useMemo(() => {
     const list = [
@@ -118,7 +118,11 @@ function LiveTrackingMap({
   }, [leg])
 
   return (
-    <div className="mt-3 h-64 overflow-hidden rounded-xl border border-slate-200">
+    <div
+      className={`mt-3 h-64 overflow-hidden rounded-xl border ${
+        tone === 'carrier' ? 'border-teal-700' : 'border-sky-200'
+      }`}
+    >
       <LeafletMap
         center={{ lat: latitude, lng: longitude }}
         zoom={14}
@@ -261,6 +265,14 @@ function CarrierLocation({ endpoint, destination }) {
 
   async function resumeOrStart(existingSessionId) {
     if (operation.current) return
+    if (!window.isSecureContext) {
+      setMessage('Location sharing requires HTTPS. For local testing on this device, open the app at localhost.')
+      return
+    }
+    if (isLocationBlockedByPage()) {
+      setMessage('This page blocks location access. Open MovingEasy directly in your browser and try again.')
+      return
+    }
     if (!navigator.geolocation) {
       setMessage('Location sharing needs a browser with GPS access.')
       return
@@ -368,25 +380,29 @@ function CarrierLocation({ endpoint, destination }) {
     } catch {
       saved = null
     }
-    if (saved) void resumeOrStart(saved)
+    if (!saved) return
+    const timer = setTimeout(() => void resumeOrStart(saved), 0)
+    return () => clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [endpoint])
 
+  const refreshPositionWhenVisible = useEffectEvent(() => {
+    const current = operation.current
+    if (document.visibilityState !== 'visible' || !current?.sessionId) return
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        void publishPosition(current, pos.coords).catch(() => {})
+      },
+      () => {},
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 12_000 },
+    )
+  })
+
   useEffect(() => {
-    function onVisible() {
-      const current = operation.current
-      if (document.visibilityState !== 'visible' || !current?.sessionId) return
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          void publishPosition(current, pos.coords).catch(() => {})
-        },
-        () => {},
-        { enableHighAccuracy: true, maximumAge: 0, timeout: 12_000 },
-      )
-    }
+    const onVisible = () => refreshPositionWhenVisible()
     document.addEventListener('visibilitychange', onVisible)
     return () => document.removeEventListener('visibilitychange', onVisible)
-  }, [endpoint])
+  }, [])
 
   const dest =
     destination?.stop === 'delivery'
@@ -402,28 +418,30 @@ function CarrierLocation({ endpoint, destination }) {
         }
 
   return (
-    <section className="mt-4 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-700">
-      <h3 className="font-semibold text-slate-900">Share live location</h3>
-      <p className="mt-1">
-        Share your road-snapped position and live route with the customer.
-        Allow location access when the browser asks. Keep this page open while
-        sharing; use Stop when you&apos;re done.
+    <section className="mt-4 rounded-2xl border border-teal-300 bg-teal-950 p-4 text-sm text-teal-50">
+      <p className="text-[11px] font-semibold uppercase tracking-wide text-teal-300">
+        Carrier tool
+      </p>
+      <h3 className="mt-1 font-semibold text-white">Broadcast your GPS</h3>
+      <p className="mt-1 text-teal-100/90">
+        Push your live position to the customer. Allow location when asked.
+        Keep this tab open while sharing.
       </p>
       <button
         type="button"
         disabled={busy}
-        className="mt-3 rounded-lg bg-teal-800 px-3 py-2 font-semibold text-white disabled:opacity-50"
+        className="mt-3 rounded-xl bg-amber-400 px-3 py-2 font-semibold text-teal-950 hover:bg-amber-300 disabled:opacity-50"
         onClick={() =>
           sharing ? stop(operation.current) : resumeOrStart(null)
         }
       >
         {busy ? 'Please wait…' : sharing ? 'Stop sharing' : 'Start sharing'}
       </button>
-      <div className="mt-2" role="status">
-        {message || (sharing ? 'Location sharing is on — OSRM routing live.' : '')}
+      <div className="mt-2 text-teal-200" role="status">
+        {message || (sharing ? 'Broadcasting live route to customer.' : '')}
       </div>
       {(eta || leg) && (
-        <div className="mt-3 rounded-lg bg-teal-50 p-3 text-teal-950">
+        <div className="mt-3 rounded-xl border border-teal-700 bg-teal-900/80 p-3 text-teal-50">
           <p className="font-semibold">
             Drive to {leg?.stop === 'delivery' || eta?.stop === 'delivery'
               ? 'delivery'
@@ -450,6 +468,7 @@ function CarrierLocation({ endpoint, destination }) {
           leg={leg}
           stale={false}
           carrierLabel="You"
+          tone="carrier"
         />
       )}
     </section>
@@ -517,22 +536,27 @@ function CustomerLocation({ endpoint, destination }) {
     stop === 'delivery' ? destination?.deliveryLng : destination?.pickupLng
 
   return (
-    <section className="mt-4 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-700">
-      <h3 className="font-semibold text-slate-900">Carrier location</h3>
+    <section className="mt-4 rounded-2xl border border-sky-200 bg-sky-50/70 p-4 text-sm text-slate-700">
+      <p className="text-[11px] font-semibold uppercase tracking-wide text-sky-700">
+        Customer view
+      </p>
+      <h3 className="mt-1 font-semibold text-slate-900">
+        Watch the mover on the map
+      </h3>
       <p className="mt-1" role="status">
         {message ||
           (location
-            ? `${stale ? 'Last known position at ' : 'Updated at '}${new Date(
+            ? `${stale ? 'Last known position at ' : 'Live at '}${new Date(
                 location.updatedAt,
-              ).toLocaleTimeString()} · accuracy about ${Math.round(
+              ).toLocaleTimeString()} · ~${Math.round(
                 location.accuracy || 0,
-              )} m`
-            : 'The carrier is not sharing a location right now.')}
+              )} m accuracy`
+            : 'Waiting for your mover to start sharing location.')}
       </p>
       {(eta || leg) && !stale && (
-        <div className="mt-3 rounded-lg bg-teal-50 p-3 text-teal-950">
+        <div className="mt-3 rounded-xl border border-sky-200 bg-white p-3 text-sky-950">
           <p className="font-semibold">
-            Estimated {stop === 'pickup' ? 'pickup' : 'delivery'} arrival
+            ETA to {stop === 'pickup' ? 'pickup' : 'delivery'}
           </p>
           {eta && (
             <p>
@@ -557,8 +581,8 @@ function CustomerLocation({ endpoint, destination }) {
               .join(' · ')}
             {leg?.snapped ? ' · road-snapped GPS' : ''}
           </p>
-          <p className="mt-1 text-xs">
-            Live OSRM road estimate. Traffic and loading may change arrival.
+          <p className="mt-1 text-xs text-slate-500">
+            Road estimate only — traffic can change arrival time.
           </p>
           {eta?.delayMinutes > 0 && (
             <p role="status" className="mt-2 font-semibold text-amber-900">
@@ -578,6 +602,7 @@ function CustomerLocation({ endpoint, destination }) {
           leg={leg}
           stale={!!stale}
           carrierLabel="Carrier"
+          tone="customer"
         />
       )}
     </section>

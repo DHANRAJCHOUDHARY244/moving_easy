@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { CheckCircle2, X, XCircle } from 'lucide-react'
 
-// "Mark complete" + "Cancel booking" for a confirmed booking.
+// Actions available for a confirmed booking.
 // role: 'carrier' | 'customer' | 'admin'
 export default function BookingActions({ bookingId, role, size = 'md' }) {
   const [modal, setModal] = useState(null)
@@ -15,27 +15,31 @@ export default function BookingActions({ bookingId, role, size = 'md' }) {
   return (
     <>
       <div className={`flex flex-wrap gap-2 ${small ? '' : 'mt-1'}`}>
-        <button
-          onClick={() => setModal('complete')}
-          className={`inline-flex items-center gap-1.5 rounded-lg bg-teal-600 font-semibold text-white hover:bg-teal-700 ${
-            small ? 'px-3 py-1.5 text-xs' : 'px-4 py-2 text-sm'
-          }`}
-        >
-          <CheckCircle2 size={small ? 13 : 15} />
-          Mark job complete
-        </button>
+        {role !== 'customer' && (
+          <button
+            onClick={() => setModal('complete')}
+            className={`inline-flex items-center gap-1.5 rounded-lg bg-teal-600 font-semibold text-white hover:bg-teal-700 ${
+              small ? 'px-3 py-1.5 text-xs' : 'px-4 py-2 text-sm'
+            }`}
+          >
+            <CheckCircle2 size={small ? 13 : 15} />
+            Mark job complete
+          </button>
+        )}
         <button
           onClick={() => setModal('cancel')}
-          className={`inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white font-medium text-gray-600 hover:border-red-200 hover:bg-red-50 hover:text-red-600 ${
-            small ? 'px-3 py-1.5 text-xs' : 'px-4 py-2 text-sm'
-          }`}
+          className={`inline-flex items-center gap-1.5 rounded-lg border font-medium hover:border-red-200 hover:bg-red-50 hover:text-red-600 ${
+            role === 'customer'
+              ? 'border-sky-200 bg-white text-sky-900'
+              : 'border-teal-200 bg-white text-teal-900'
+          } ${small ? 'px-3 py-1.5 text-xs' : 'px-4 py-2 text-sm'}`}
         >
           <XCircle size={small ? 13 : 15} />
-          Cancel booking
+          {role === 'customer' ? 'Cancel my booking' : 'Cancel this job'}
         </button>
       </div>
 
-      {modal === 'complete' && (
+      {role !== 'customer' && modal === 'complete' && (
         <CompleteModal bookingId={bookingId} role={role} onClose={() => setModal(null)} />
       )}
       {modal === 'cancel' && (
@@ -101,9 +105,7 @@ function CompleteModal({ bookingId, role, onClose }) {
   return (
     <Modal title="Mark this job as complete?" onClose={onClose}>
       <p className="text-sm text-gray-600">
-        {role === 'customer'
-          ? "Confirm the move has been done. You'll then be able to leave a review."
-          : 'Confirm the move has been done. The customer will be asked to leave a review.'}
+        Confirm the move has been done. The customer will be asked to leave a review.
       </p>
       {error && <p className="mt-3 text-xs text-red-600">{error}</p>}
       <div className="mt-5 flex gap-2">

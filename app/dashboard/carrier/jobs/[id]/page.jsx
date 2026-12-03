@@ -98,13 +98,16 @@ function bookingDestination(job, booking) {
 function BookingCard({ booking, job }) {
   if (booking.status === 'confirmed') {
     return (
-      <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5">
-        <p className="text-base font-semibold text-emerald-900">
-          You&apos;re booked for this job
+      <div className="rounded-2xl border border-teal-400 bg-gradient-to-br from-teal-100 via-teal-50 to-white p-5 shadow-[0_12px_40px_-24px_rgba(13,148,136,0.65)]">
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-teal-800">
+          Carrier workspace
         </p>
-        <p className="mt-1 mb-4 text-sm text-emerald-800/80">
-          Mark it complete once the move is done — the customer will then be
-          asked for a review.
+        <p className="mt-1 text-base font-semibold text-teal-950">
+          Run this job — update steps &amp; share GPS
+        </p>
+        <p className="mt-1 mb-4 text-sm text-teal-900/75">
+          Advance the checklist, broadcast your location, then mark complete so
+          the customer can review.
         </p>
         <BookingTimeline booking={booking} role="carrier" />
         <BookingLocation
@@ -112,9 +115,9 @@ function BookingCard({ booking, job }) {
           role="carrier"
           destination={bookingDestination(job, booking)}
         />
-        <div className="mt-4 border-t border-emerald-200 pt-4">
-          <p className="mb-2 text-xs text-emerald-800">
-            After delivery, mark the job complete so the customer can review.
+        <div className="mt-4 border-t border-teal-200 pt-4">
+          <p className="mb-2 text-xs font-medium text-teal-900">
+            Delivery finished?
           </p>
           <BookingActions bookingId={booking.id} role="carrier" />
         </div>
