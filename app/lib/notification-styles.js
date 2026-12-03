@@ -44,12 +44,14 @@ export function mapNotificationRow(n) {
 }
 
 export function notificationHref(n, { isCarrier = false, isAdmin = false } = {}) {
-  if (n.link) return n.link
-  if (n.jobId) {
-    if (isAdmin) return '/admin/jobs'
+  if (typeof n.link === 'string' && n.link.startsWith('/')) return n.link
+  const jobId =
+    n.jobId != null && typeof n.jobId !== 'object' ? String(n.jobId) : null
+  if (jobId) {
+    if (isAdmin) return `/admin/jobs/${jobId}`
     return isCarrier
-      ? `/dashboard/carrier/jobs/${n.jobId}`
-      : `/dashboard/jobs/${n.jobId}`
+      ? `/dashboard/carrier/jobs/${jobId}`
+      : `/dashboard/jobs/${jobId}`
   }
   if (isAdmin) return '/admin'
   return isCarrier ? '/dashboard/carrier' : '/dashboard/jobs'

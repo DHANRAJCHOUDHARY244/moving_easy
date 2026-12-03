@@ -70,8 +70,8 @@ export default function RealtimeProvider({ enabled = false, children }) {
       return
     }
 
-    const s = connectSocket()
-    if (!s) return
+    let cancelled = false
+    let s = null
 
     const onConnect = () => setConnected(true)
     const onDisconnect = () => setConnected(false)
@@ -81,8 +81,9 @@ export default function RealtimeProvider({ enabled = false, children }) {
       if (String(err?.message || '').includes('unauthorized')) {
         try {
           await refreshSession()
-          s.emit('auth:rebind')
-          s.connect()
+          const next = await connectSocket()
+          next?.emit('auth:rebind')
+          next?.connect()
         } catch {
           // stay disconnected until next navigation/login
         }
@@ -118,21 +119,28 @@ export default function RealtimeProvider({ enabled = false, children }) {
       window.location.href = '/login?reason=session'
     }
 
-    s.on('connect', onConnect)
-    s.on('disconnect', onDisconnect)
-    s.on('connect_error', onConnectError)
-    s.on('notification', onNotificationEvent)
-    s.on('refresh', onRefresh)
-    s.on('session:invalidate', onForceLogout)
+    ;(async () => {
+      s = await connectSocket()
+      if (cancelled || !s) return
 
-    if (s.connected) setConnected(true)
+      s.on('connect', onConnect)
+      s.on('disconnect', onDisconnect)
+      s.on('connect_error', onConnectError)
+      s.on('notification', onNotificationEvent)
+      s.on('refresh', onRefresh)
+      s.on('session:invalidate', onForceLogout)
+
+      if (s.connected) setConnected(true)
+    })()
 
     // Re-auth after tab focus / silent refresh cycle
     const onVisible = () => {
-      const sock = getSocket()
-      if (!sock) return
-      if (!sock.connected) sock.connect()
-      else sock.emit('auth:rebind')
+      void (async () => {
+        const sock = (await connectSocket()) || getSocket()
+        if (!sock) return
+        if (!sock.connected) sock.connect()
+        else sock.emit('auth:rebind')
+      })()
     }
     const onVisChange = () => {
       if (document.visibilityState === 'visible') onVisible()
@@ -140,12 +148,15 @@ export default function RealtimeProvider({ enabled = false, children }) {
     document.addEventListener('visibilitychange', onVisChange)
 
     return () => {
-      s.off('connect', onConnect)
-      s.off('disconnect', onDisconnect)
-      s.off('connect_error', onConnectError)
-      s.off('notification', onNotificationEvent)
-      s.off('refresh', onRefresh)
-      s.off('session:invalidate', onForceLogout)
+      cancelled = true
+      if (s) {
+        s.off('connect', onConnect)
+        s.off('disconnect', onDisconnect)
+        s.off('connect_error', onConnectError)
+        s.off('notification', onNotificationEvent)
+        s.off('refresh', onRefresh)
+        s.off('session:invalidate', onForceLogout)
+      }
       document.removeEventListener('visibilitychange', onVisChange)
       if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current)
       disconnectSocket()

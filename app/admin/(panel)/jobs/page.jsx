@@ -1,5 +1,6 @@
 import { serverApiJson } from '@/lib/server-api'
 import Link from 'next/link'
+import dynamic from 'next/dynamic'
 import BookingActions from '@/components/BookingActions'
 import { ArrowUpRight } from 'lucide-react'
 import AdminPagination, { parseAdminPage } from '../AdminPagination'
@@ -9,7 +10,16 @@ import {
   AdminOpsPrimaryButton,
   AdminOpsShell,
 } from '../_ui/AdminOpsChrome'
-import JobsClusterMap from '@/components/maps/JobsClusterMap'
+
+// Leaflet breaks SSR on Vercel — load map only in the browser
+const JobsClusterMap = dynamic(() => import('@/components/maps/JobsClusterMap'), {
+  ssr: false,
+  loading: () => (
+    <div className="flex h-[340px] items-center justify-center rounded-xl border border-dashed border-teal-200 bg-teal-50/40 text-sm text-slate-400">
+      Loading map…
+    </div>
+  ),
+})
 
 const STATUS_STYLES = {
   open: 'bg-sky-100 text-sky-800 ring-sky-200',
@@ -110,7 +120,7 @@ export default async function AdminJobsPage({ searchParams }) {
               return (
                 <Link
                   key={job.id}
-                  href={`/admin/jobs/${job.id}`}
+                  href={`/admin/jobs/${String(job.id)}`}
                   className="block rounded-2xl border border-teal-100 bg-white p-4 shadow-sm transition hover:border-teal-300 active:scale-[0.99]"
                 >
                   <div className="flex items-start justify-between gap-3">
@@ -215,7 +225,7 @@ export default async function AdminJobsPage({ searchParams }) {
                         </td>
                         <td className="px-5 py-3.5">
                           <Link
-                            href={`/admin/jobs/${job.id}`}
+                            href={`/admin/jobs/${String(job.id)}`}
                             className="inline-block rounded-full bg-sky-50 px-2.5 py-1 text-xs font-semibold capitalize text-sky-800 ring-1 ring-sky-100 hover:bg-sky-100"
                           >
                             {job.type?.replace(/_/g, ' ')}
@@ -223,7 +233,7 @@ export default async function AdminJobsPage({ searchParams }) {
                         </td>
                         <td className="max-w-[220px] px-5 py-3.5 text-slate-700">
                           <Link
-                            href={`/admin/jobs/${job.id}`}
+                            href={`/admin/jobs/${String(job.id)}`}
                             className="block truncate font-medium hover:text-teal-700"
                           >
                             {pickupCity} → {deliveryCity}
@@ -259,7 +269,7 @@ export default async function AdminJobsPage({ searchParams }) {
                               />
                             ) : null}
                             <Link
-                              href={`/admin/jobs/${job.id}`}
+                              href={`/admin/jobs/${String(job.id)}`}
                               className="inline-flex items-center gap-1 text-xs font-semibold text-teal-700 opacity-80 hover:text-teal-600 group-hover:opacity-100"
                             >
                               Open

@@ -11,9 +11,12 @@ import iconUrl from 'leaflet/dist/images/marker-icon.png'
 import iconRetinaUrl from 'leaflet/dist/images/marker-icon-2x.png'
 import shadowUrl from 'leaflet/dist/images/marker-shadow.png'
 
-// Fix default marker icons under bundlers
-delete L.Icon.Default.prototype._getIconUrl
-L.Icon.Default.mergeOptions({ iconUrl, iconRetinaUrl, shadowUrl })
+// Fix default marker icons under bundlers (browser only)
+if (typeof window !== 'undefined') {
+  // @ts-expect-error leaflet private
+  delete L.Icon.Default.prototype._getIconUrl
+  L.Icon.Default.mergeOptions({ iconUrl, iconRetinaUrl, shadowUrl })
+}
 
 /**
  * Admin / ops clustered street map of job pickup points.
