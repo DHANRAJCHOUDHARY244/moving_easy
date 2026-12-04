@@ -410,6 +410,7 @@ export default async function QuoteDetailPage({ params }) {
                     quoteId={quote.id}
                     jobId={jobId}
                     variant="primary"
+                    priceLabel={`$${Number(quote.price).toLocaleString('en-NZ')}`}
                   />
                   <p className="text-xs text-gray-400 text-center mt-2 flex items-center justify-center gap-1">
                     Secure your quote now, don&apos;t miss out.{' '}

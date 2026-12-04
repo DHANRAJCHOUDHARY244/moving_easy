@@ -2,6 +2,8 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { Headphones, RefreshCw } from 'lucide-react'
 import AcceptQuoteButton from './AcceptQuoteButton'
 import QuoteComparison from './QuoteComparison'
 import ChatPanel from '@/components/ChatPanel'
@@ -11,6 +13,58 @@ import {
   isQuoteExpired,
 } from '@/lib/quotes'
 import PaginatedItems from '@/components/PaginatedItems'
+
+function WaitingForQuotes({ job }) {
+  const router = useRouter()
+  const [refreshing, setRefreshing] = useState(false)
+
+  const refresh = () => {
+    setRefreshing(true)
+    router.refresh()
+    setTimeout(() => setRefreshing(false), 900)
+  }
+
+  if (!['open', 'quoted'].includes(job?.status)) {
+    return (
+      <p className="py-10 text-center text-sm text-gray-400">
+        No quotes on this request.
+      </p>
+    )
+  }
+
+  return (
+    <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 px-5 py-10 text-center">
+      <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-sky-100 text-sky-700">
+        <RefreshCw size={20} className={refreshing ? 'animate-spin' : ''} />
+      </div>
+      <p className="text-base font-semibold text-slate-900">
+        Waiting for mover quotes
+      </p>
+      <p className="mx-auto mt-1.5 max-w-sm text-sm leading-relaxed text-slate-500">
+        Nearby carriers can see your request. Quotes often arrive within a few
+        hours — this page updates live when someone responds.
+      </p>
+      <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+        <button
+          type="button"
+          onClick={refresh}
+          disabled={refreshing}
+          className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+        >
+          <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />
+          {refreshing ? 'Refreshing…' : 'Check for quotes'}
+        </button>
+        <Link
+          href="/dashboard/support"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:border-slate-300"
+        >
+          <Headphones size={14} />
+          Ask support
+        </Link>
+      </div>
+    </div>
+  )
+}
 
 export default function QuotesSection({
   quotes,
@@ -22,11 +76,7 @@ export default function QuotesSection({
   const [expanded, setExpanded] = useState(null)
 
   if (!quotes?.length) {
-    return (
-      <p className="text-gray-400 text-sm py-10 text-center">
-        No quotes yet. Carriers will respond soon.
-      </p>
-    )
+    return <WaitingForQuotes job={job} />
   }
 
   return (
@@ -110,6 +160,7 @@ export default function QuotesSection({
                       quoteId={quote.id}
                       jobId={job.id}
                       variant="default"
+                      priceLabel={`$${Number(quote.price).toLocaleString('en-NZ')}`}
                     />
                   </div>
                 )}
@@ -358,7 +409,12 @@ export default function QuotesSection({
                       className="sticky bottom-0 bg-white pt-4 border-t border-gray-100"
                       onClick={() => setExpanded(null)}
                     >
-                      <AcceptQuoteButton quoteId={quote.id} jobId={job.id} variant="primary" />
+                      <AcceptQuoteButton
+                        quoteId={quote.id}
+                        jobId={job.id}
+                        variant="primary"
+                        priceLabel={`$${Number(quote.price).toLocaleString('en-NZ')}`}
+                      />
                       <p className="text-xs text-gray-400 text-center mt-2">
                         Secure your quote now, don&apos;t miss out.
                       </p>

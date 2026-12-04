@@ -17,6 +17,7 @@ function GetPricesInner() {
   const CurrentStep = steps[wizard.state.step - 1]
 
   useEffect(() => {
+    if (!wizard.hydrated) return
     const type = searchParams.get('type')
     if (!type) return
     // URL from hero wins over any restored wizard draft
@@ -26,11 +27,50 @@ function GetPricesInner() {
     } catch {
       /* private mode */
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- apply URL type once
-  }, [searchParams])
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- apply URL type once after hydrate
+  }, [searchParams, wizard.hydrated])
+
+  if (!wizard.hydrated) {
+    return (
+      <main className="mx-auto max-w-xl px-4 pb-16 pt-8">
+        <div className="mb-10 h-1 animate-pulse rounded-full bg-gray-200" />
+        <div className="space-y-3">
+          <div className="h-8 w-2/3 animate-pulse rounded-lg bg-gray-100" />
+          <div className="h-4 w-1/2 animate-pulse rounded bg-gray-100" />
+          <div className="mt-8 grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div
+                key={i}
+                className="h-24 animate-pulse rounded-xl bg-gray-100"
+              />
+            ))}
+          </div>
+        </div>
+      </main>
+    )
+  }
 
   return (
-    <main className="max-w-xl mx-auto px-4 pb-16 pt-8">
+    <main className="mx-auto max-w-xl px-4 pb-16 pt-8">
+      {wizard.hasDraft && wizard.state.step > 1 && (
+        <div className="mb-6 flex items-center justify-between gap-3 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-950">
+          <p>
+            <span className="font-semibold">Draft restored</span>
+            <span className="text-sky-800/80">
+              {' '}
+              — continue where you left off.
+            </span>
+          </p>
+          <button
+            type="button"
+            onClick={wizard.discardDraft}
+            className="shrink-0 font-semibold text-sky-700 underline-offset-2 hover:underline"
+          >
+            Start over
+          </button>
+        </div>
+      )}
+
       <div className="mb-2.5 flex items-center justify-between">
         <span className="text-sm font-semibold text-gray-700">
           {STEP_LABELS[wizard.state.step - 1]}
@@ -40,7 +80,7 @@ function GetPricesInner() {
         </span>
       </div>
 
-      <div className="flex gap-1.5 mb-10">
+      <div className="mb-10 flex gap-1.5">
         {steps.map((_, index) => (
           <div
             key={index}
@@ -58,7 +98,14 @@ function GetPricesInner() {
 
 export default function GetPricesClient() {
   return (
-    <Suspense>
+    <Suspense
+      fallback={
+        <main className="mx-auto max-w-xl px-4 pb-16 pt-8">
+          <div className="mb-10 h-1 animate-pulse rounded-full bg-gray-200" />
+          <div className="h-8 w-2/3 animate-pulse rounded-lg bg-gray-100" />
+        </main>
+      }
+    >
       <GetPricesInner />
     </Suspense>
   )

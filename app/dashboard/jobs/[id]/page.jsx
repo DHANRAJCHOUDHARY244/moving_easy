@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import { getAuthUser } from '@/lib/auth'
 import { serverApiJson } from '@/lib/server-api'
 import { redirect } from 'next/navigation'
@@ -17,6 +18,8 @@ import BookingActions from '@/components/BookingActions'
 import BookingLocation from '@/components/BookingLocation'
 import BookingTimeline from '@/components/BookingTimeline'
 import ChatPanel from '@/components/ChatPanel'
+import JobLiveRefresh from '@/components/jobs/JobLiveRefresh'
+import JobSubmittedBanner from '@/components/jobs/JobSubmittedBanner'
 import {
   JobBackBar,
   JobRouteHeader,
@@ -87,9 +90,11 @@ export default async function CustomerJobDetailPage({ params }) {
 
   return (
     <div className="mx-auto max-w-5xl px-3 pb-10 pt-6 sm:px-4 sm:pt-8">
+      <JobLiveRefresh jobId={job.id || id} />
+
       <JobBackBar
-        href="/dashboard/jobs"
-        label="My jobs"
+        href="/dashboard"
+        label="My deliveries"
         statusKey={job.status}
         right={
           <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-500">
@@ -97,6 +102,10 @@ export default async function CustomerJobDetailPage({ params }) {
           </span>
         }
       />
+
+      <Suspense fallback={null}>
+        <JobSubmittedBanner quoteCount={enrichedQuotes.length} />
+      </Suspense>
 
       <JobRouteHeader
         job={job}

@@ -3,7 +3,6 @@ import Link from 'next/link'
 import { ChevronLeft } from 'lucide-react'
 import { getAuthUser } from '@/lib/auth'
 import SupportChatPanel from '@/components/support/SupportChatPanel'
-import LiveAdminsStrip from '@/components/support/LiveAdminsStrip'
 
 export const dynamic = 'force-dynamic'
 
@@ -29,9 +28,6 @@ export default async function CarrierSupportPage() {
       <p className="mt-1 mb-4 text-sm text-slate-500">
         Chat with Moving Easy support about jobs, wallet, or account help.
       </p>
-      <div className="mb-4">
-        <LiveAdminsStrip title="Support agents online" />
-      </div>
       <SupportChatPanel currentUserId={user.id} title="Chat with support" />
     </div>
   )
