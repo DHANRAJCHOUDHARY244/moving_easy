@@ -7,8 +7,12 @@ import { apiGet, apiPost, ApiError } from '@/lib/api/client'
 
 function moderationToast(err) {
   const code = err?.data?.code
+  const message = err?.message || err?.data?.error || ''
   if (code === 'CONTACT_SHARING_RESTRICTED') {
-    return 'Sharing personal contact information is restricted.'
+    return (
+      message ||
+      'Sharing personal contact information is restricted. Keep chat on MovingEasy.'
+    )
   }
   if (code === 'ATTACHMENTS_NOT_ALLOWED') {
     return 'Documents and files cannot be sent until the quote is accepted.'
@@ -17,9 +21,9 @@ function moderationToast(err) {
     return 'Please try again shortly.'
   }
   if (code === 'TOO_MANY_REQUESTS') {
-    return 'Too many restricted messages. Please wait before sending again.'
+    return 'Too many restricted messages. Please wait a few minutes, then try again.'
   }
-  return err?.message || 'Failed to send message'
+  return message || 'Failed to send message'
 }
 
 export default function ChatPanel({
