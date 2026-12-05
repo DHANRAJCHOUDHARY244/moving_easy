@@ -38,21 +38,45 @@ export function mapNotificationRow(n) {
     content: n.content,
     link: n.link,
     jobId: n.jobId ?? n.job_id ?? null,
+    conversationId: n.conversationId ?? n.conversation_id ?? null,
     isRead: !!(n.isRead ?? n.is_read),
     createdAt: n.createdAt ?? n.created_at ?? null,
   }
 }
 
+function jobChatHref(jobId, { isCarrier = false, isAdmin = false } = {}) {
+  if (isAdmin) return `/admin/jobs/${jobId}`
+  return isCarrier
+    ? `/dashboard/carrier/jobs/${jobId}`
+    : `/dashboard/jobs/${jobId}`
+}
+
 export function notificationHref(n, { isCarrier = false, isAdmin = false } = {}) {
-  if (typeof n.link === 'string' && n.link.startsWith('/')) return n.link
   const jobId =
     n.jobId != null && typeof n.jobId !== 'object' ? String(n.jobId) : null
-  if (jobId) {
-    if (isAdmin) return `/admin/jobs/${jobId}`
-    return isCarrier
-      ? `/dashboard/carrier/jobs/${jobId}`
-      : `/dashboard/jobs/${jobId}`
+
+  // Legacy chat deep-links pointed at a missing /dashboard/messages page.
+  // Prefer the job chat page when we know the job.
+  const rawLink = typeof n.link === 'string' ? n.link : ''
+  if (rawLink.startsWith('/dashboard/messages')) {
+    if (jobId) return jobChatHref(jobId, { isCarrier, isAdmin })
+    try {
+      const q = new URL(rawLink, 'https://movingeasy.local').searchParams
+      const c = q.get('c') || q.get('conversationId')
+      if (c) return `/dashboard/messages?c=${encodeURIComponent(c)}`
+    } catch {
+      // keep falling through
+    }
   }
+
+  if (rawLink.startsWith('/')) return rawLink
+
+  if (jobId) return jobChatHref(jobId, { isCarrier, isAdmin })
+
+  if (n.conversationId) {
+    return `/dashboard/messages?c=${encodeURIComponent(String(n.conversationId))}`
+  }
+
   if (isAdmin) return '/admin'
   return isCarrier ? '/dashboard/carrier' : '/dashboard/jobs'
 }
