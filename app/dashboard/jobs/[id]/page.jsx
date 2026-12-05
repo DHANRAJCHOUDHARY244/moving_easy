@@ -412,6 +412,9 @@ export default async function CustomerJobDetailPage({ params }) {
                   conversationId={sidebarConversationId}
                   currentUserId={user.id}
                   compact
+                  restrictOffPlatformContact={
+                    !['booked', 'completed'].includes(job.status)
+                  }
                 />
               </div>
             </div>

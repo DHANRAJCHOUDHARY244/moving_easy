@@ -511,6 +511,9 @@ export default async function CarrierJobDetailPage({ params }) {
                   conversationId={conversationId}
                   currentUserId={user.id}
                   compact
+                  restrictOffPlatformContact={
+                    !['booked', 'completed'].includes(job.status)
+                  }
                 />
               </div>
             </div>

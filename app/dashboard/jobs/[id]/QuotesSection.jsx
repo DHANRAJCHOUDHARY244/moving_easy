@@ -362,6 +362,9 @@ export default function QuotesSection({
                           }
                           currentUserId={userId}
                           compact
+                          restrictOffPlatformContact={
+                            quote.status !== 'accepted'
+                          }
                         />
                       </div>
                     )}

@@ -324,6 +324,7 @@ export default async function QuoteDetailPage({ params }) {
               <ChatPanel
                 conversationId={conversationId}
                 currentUserId={user.id}
+                restrictOffPlatformContact={!isAccepted}
               />
             </>
           )}

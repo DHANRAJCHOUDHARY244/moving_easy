@@ -3,12 +3,31 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { toast } from 'sonner'
 import { Send } from 'lucide-react'
-import { apiGet, apiPost } from '@/lib/api/client'
+import { apiGet, apiPost, ApiError } from '@/lib/api/client'
+
+function moderationToast(err) {
+  const code = err?.data?.code
+  if (code === 'CONTACT_SHARING_RESTRICTED') {
+    return 'Sharing personal contact information is restricted.'
+  }
+  if (code === 'ATTACHMENTS_NOT_ALLOWED') {
+    return 'Documents and files cannot be sent until the quote is accepted.'
+  }
+  if (code === 'MODERATION_UNAVAILABLE') {
+    return 'Please try again shortly.'
+  }
+  if (code === 'TOO_MANY_REQUESTS') {
+    return 'Too many restricted messages. Please wait before sending again.'
+  }
+  return err?.message || 'Failed to send message'
+}
 
 export default function ChatPanel({
   conversationId,
   currentUserId,
   compact = false,
+  /** Pre-accept / pre-booking: show policy banner and keep text-only */
+  restrictOffPlatformContact = true,
 }) {
   const [messages, setMessages] = useState([])
   const [text, setText] = useState('')
@@ -87,8 +106,8 @@ export default function ChatPanel({
     const firstPaint = !didInitialScrollRef.current
     if (firstPaint || nearBottom) {
       el.scrollTop = el.scrollHeight
-      didInitialScrollRef.current = true
     }
+    didInitialScrollRef.current = true
   }, [messages])
 
   const lastIncomingId = [...messages].reverse().find((m) => m.sender_id !== currentUserId)?.id
@@ -110,8 +129,8 @@ export default function ChatPanel({
         setMessages((prev) => [...prev, json.message])
       }
       apiPost('/api/chat/notify', { conversationId }).catch(() => {})
-    } catch {
-      toast.error('Failed to send message')
+    } catch (err) {
+      toast.error(moderationToast(err instanceof ApiError ? err : null))
       setText(body)
     }
 
@@ -129,6 +148,15 @@ export default function ChatPanel({
       {!compact && (
         <div className="border-b border-gray-100 px-4 py-3">
           <p className="text-sm font-semibold text-gray-800">Messages</p>
+        </div>
+      )}
+
+      {restrictOffPlatformContact && (
+        <div className="border-b border-amber-100 bg-amber-50 px-4 py-2.5">
+          <p className="text-[11px] leading-snug text-amber-900">
+            Text only until the quote is accepted — no phone, email, social
+            accounts, or documents. Keep chat on MovingEasy.
+          </p>
         </div>
       )}
 
