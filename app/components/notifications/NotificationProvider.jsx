@@ -298,10 +298,10 @@ export default function NotificationProvider({
       setTotal((t) => t + 1)
       if (!data.isRead) {
         setUnreadCount((c) => c + 1)
-        announceNotification(data)
+        announceNotification(data, { isCarrier, isAdmin })
       }
     })
-  }, [enabled, filter, onNotification])
+  }, [enabled, filter, onNotification, isCarrier, isAdmin])
 
   // Remote clear from another tab/device
   useEffect(() => {

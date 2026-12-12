@@ -1,31 +1,14 @@
-import { serverApiJson } from '@/lib/server-api'
 import RatingBreakdownAnimated from './RatingBreakdownAnimated'
+import {
+  MARKETING_AVG_RATING,
+  MARKETING_REVIEW_COUNT,
+  MARKETING_RATING_BARS,
+} from '@/lib/marketing-reviews'
 
-export default async function RatingBreakdown() {
-  let ratings = null
-  try {
-    const data = await serverApiJson('/api/pages/home')
-    ratings = Array.isArray(data?.ratings) ? data.ratings : null
-  } catch (err) {
-    console.error('[RatingBreakdown]', err?.message || err)
-    return null
-  }
-
-  if (!ratings || ratings.length === 0) return null
-
-  const total = ratings.length
-  const avg =
-    ratings.reduce((s, r) => s + (Number(r) || 0), 0) / total
-  if (!Number.isFinite(avg)) return null
-
-  const bins = { excellent: 0, great: 0, average: 0, poor: 0 }
-  ratings.forEach((rating) => {
-    const r = Number(rating) || 0
-    if (r >= 8) bins.excellent++
-    else if (r >= 6) bins.great++
-    else if (r >= 4) bins.average++
-    else bins.poor++
-  })
+export default function RatingBreakdown() {
+  const bins = Object.fromEntries(
+    MARKETING_RATING_BARS.map((row) => [row.key, row.count]),
+  )
 
   return (
     <section className="py-20 px-4 bg-white">
@@ -36,7 +19,11 @@ export default async function RatingBreakdown() {
         <p className="text-gray-400 text-sm mb-10 text-center">
           Rated by thousands of customers across New Zealand.
         </p>
-        <RatingBreakdownAnimated avg={avg} total={total} bins={bins} />
+        <RatingBreakdownAnimated
+          avg={MARKETING_AVG_RATING}
+          total={MARKETING_REVIEW_COUNT}
+          bins={bins}
+        />
       </div>
     </section>
   )

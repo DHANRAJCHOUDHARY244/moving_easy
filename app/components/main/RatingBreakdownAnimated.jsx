@@ -60,7 +60,7 @@ export default function RatingBreakdownAnimated({ avg, total, bins }) {
             <span className="text-xs text-gray-500 text-left">{row.label}</span>
             <ProgressBar pct={total ? (bins[row.key] / total) * 100 : 0} />
             <span className="text-xs text-gray-400 text-right">
-              {bins[row.key]}
+              {Number(bins[row.key]).toLocaleString()}
             </span>
           </div>
         ))}

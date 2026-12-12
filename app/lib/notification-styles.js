@@ -14,9 +14,12 @@ export const NOTIFICATION_STYLE = {
   support_message: { icon: MessageSquare, bg: 'bg-teal-100', fg: 'text-teal-700' },
   new_quote: { icon: FileText, bg: 'bg-teal-100', fg: 'text-teal-700' },
   quote_accepted: { icon: PackageCheck, bg: 'bg-green-100', fg: 'text-green-700' },
+  quote_competition: { icon: FileText, bg: 'bg-amber-100', fg: 'text-amber-800' },
   booking_completed: { icon: CircleCheck, bg: 'bg-teal-100', fg: 'text-teal-700' },
   booking_cancelled: { icon: CircleX, bg: 'bg-red-100', fg: 'text-red-600' },
   job_cancelled: { icon: CircleX, bg: 'bg-red-100', fg: 'text-red-600' },
+  fee_refund_approved: { icon: CircleCheck, bg: 'bg-green-100', fg: 'text-green-700' },
+  fee_refund_rejected: { icon: CircleX, bg: 'bg-red-100', fg: 'text-red-600' },
   new_review: { icon: Star, bg: 'bg-amber-100', fg: 'text-amber-700' },
   new_job: { icon: Truck, bg: 'bg-teal-100', fg: 'text-teal-700' },
   carrier_ready: { icon: Truck, bg: 'bg-amber-100', fg: 'text-amber-800' },
@@ -51,6 +54,13 @@ function jobChatHref(jobId, { isCarrier = false, isAdmin = false } = {}) {
     : `/dashboard/jobs/${jobId}`
 }
 
+const WEAK_LIST_LINKS = new Set([
+  '/dashboard/carrier/bookings',
+  '/dashboard/carrier/quotes',
+  '/dashboard/jobs',
+  '/dashboard/carrier',
+])
+
 export function notificationHref(n, { isCarrier = false, isAdmin = false } = {}) {
   const jobId =
     n.jobId != null && typeof n.jobId !== 'object' ? String(n.jobId) : null
@@ -67,6 +77,11 @@ export function notificationHref(n, { isCarrier = false, isAdmin = false } = {})
     } catch {
       // keep falling through
     }
+  }
+
+  // Prefer job deep-link over list pages when we know the job.
+  if (jobId && (!rawLink || WEAK_LIST_LINKS.has(rawLink.split('?')[0]))) {
+    return jobChatHref(jobId, { isCarrier, isAdmin })
   }
 
   if (rawLink.startsWith('/')) return rawLink

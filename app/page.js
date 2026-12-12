@@ -9,6 +9,10 @@ import WhyChooseUs from '@/components/main/WhyChooseUs'
 import HowItWorks from '@/components/main/HowItWorks'
 import FAQSection from '@/components/FAQSection'
 import CTASectionAnimated from '@/components/main/CTASectionAnimated'
+import {
+  MARKETING_AVG_RATING,
+  MARKETING_REVIEW_COUNT,
+} from '@/lib/marketing-reviews'
 
 function Skeleton({ className = '' }) {
   return (
@@ -16,27 +20,11 @@ function Skeleton({ className = '' }) {
   )
 }
 
-async function HeroWithRating({ isCarrier }) {
-  let avgRating = null
-  let reviewCount = 0
-
-  try {
-    const data = await serverApiJson('/api/pages/home')
-    const ratings = Array.isArray(data?.ratings) ? data.ratings : []
-    reviewCount = Number(data?.reviewCount) || ratings.length || 0
-    if (ratings.length > 0) {
-      const sum = ratings.reduce((s, r) => s + (Number(r) || 0), 0)
-      const avg = sum / ratings.length
-      avgRating = Number.isFinite(avg) ? avg : null
-    }
-  } catch (err) {
-    console.error('[HeroWithRating]', err?.message || err)
-  }
-
+function HeroWithRating({ isCarrier }) {
   return (
     <MovingHero
-      reviewCount={reviewCount}
-      avgRating={avgRating}
+      reviewCount={MARKETING_REVIEW_COUNT}
+      avgRating={MARKETING_AVG_RATING}
       isCarrier={isCarrier}
     />
   )

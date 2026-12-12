@@ -20,6 +20,7 @@ import {
 } from '@/lib/socket-client'
 import { playNotificationSound } from '@/lib/notification-sound'
 import { refreshSession } from '@/lib/auth-client'
+import { notificationHref } from '@/lib/notification-styles'
 
 const RealtimeContext = createContext(null)
 
@@ -178,10 +179,19 @@ export default function RealtimeProvider({ enabled = false, children }) {
 }
 
 /** Optional toast helper used by NotificationProvider */
-export function announceNotification(data) {
+export function announceNotification(data, { isCarrier = false, isAdmin = false } = {}) {
   if (!data?.id) return
   playNotificationSound()
+  const href = notificationHref(data, { isCarrier, isAdmin })
   toast(data.title || 'New notification', {
     description: data.content || undefined,
+    action: href
+      ? {
+          label: 'Open',
+          onClick: () => {
+            window.location.assign(href)
+          },
+        }
+      : undefined,
   })
 }
